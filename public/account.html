@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Basta — your account</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#12100e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2312100e'/%3E%3Cpath d='M8 12h16v2H8zM9 16h14l-2 9H11z' fill='%23e9a13b'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="account-page">
+
+<header class="site-header">
+    <div class="wrap header-inner">
+        <a class="brand" href="./">
+            <span class="brand-name">Basta</span>
+            <span class="brand-note">Egyptian kitchen · Tanta</span>
+        </a>
+        <nav class="nav" aria-label="Main">
+            <a href="index.html#menu">Menu</a>
+            <a href="index.html#book">Book a table</a>
+            <a href="admin.html" class="admin-link">Staff</a>
+            <a href="account.html" id="account-link" class="account-link">Sign in</a>
+        </nav>
+    </div>
+</header>
+
+<main class="wrap">
+
+    <!-- signed out -->
+    <section id="signed-out" class="section" hidden>
+        <div class="section-head">
+            <h1 class="section-title">Your account</h1>
+            <p class="section-note">An account keeps your orders and bookings together, so you can reorder the usual in two taps.</p>
+        </div>
+
+        <div class="auth-grid">
+            <form id="login-form" class="auth-card" novalidate>
+                <h2 class="auth-title">Sign in</h2>
+                <label class="field">
+                    <span>Phone</span>
+                    <input name="phone" type="tel" autocomplete="tel" required placeholder="01xxxxxxxxx">
+                </label>
+                <label class="field">
+                    <span>Password</span>
+                    <input name="password" type="password" autocomplete="current-password" required placeholder="Your password">
+                </label>
+                <button class="button primary wide" type="submit">Sign in</button>
+                <p class="fineprint">Staff and the owner sign in here too.</p>
+            </form>
+
+            <form id="register-form" class="auth-card" novalidate>
+                <h2 class="auth-title">Create an account</h2>
+                <label class="field">
+                    <span>Name</span>
+                    <input name="name" autocomplete="name" required minlength="2" placeholder="Your name">
+                </label>
+                <label class="field">
+                    <span>Phone</span>
+                    <input name="phone" type="tel" autocomplete="tel" required placeholder="01xxxxxxxxx">
+                </label>
+                <label class="field">
+                    <span>Password</span>
+                    <input name="password" type="password" autocomplete="new-password" required minlength="8" placeholder="At least 8 characters">
+                </label>
+                <button class="button primary wide" type="submit">Create account</button>
+                <p class="fineprint">We use the phone number to call you about the order. Nothing else.</p>
+            </form>
+        </div>
+
+        <p class="form-error" id="auth-error" role="alert" hidden></p>
+
+        <div class="demo-box" id="demo-box" hidden>
+            <h3 class="demo-title">Demo accounts in this preview</h3>
+            <p>The preview has no server, so these three accounts are made up. Tap one to fill the sign-in form.</p>
+            <div class="demo-buttons">
+                <button class="button" type="button" data-demo-phone="01000000001" data-demo-password="owner12345">Owner</button>
+                <button class="button" type="button" data-demo-phone="01000000002" data-demo-password="staff12345">Staff</button>
+                <button class="button" type="button" data-demo-phone="01000000003" data-demo-password="customer12345">Customer</button>
+            </div>
+            <p class="fineprint">Order as the customer, then sign in as the owner or staff and the order is in their queue.</p>
+        </div>
+    </section>
+
+    <!-- signed in -->
+    <section id="signed-in" class="section" hidden>
+        <div class="account-head">
+            <div>
+                <p class="eyebrow" id="account-role">Account</p>
+                <h1 class="section-title" id="account-name">Your account</h1>
+                <p class="section-note" id="account-meta"></p>
+            </div>
+            <button class="button" type="button" id="sign-out">Sign out</button>
+        </div>
+
+        <div class="role-banner" id="role-banner" hidden>
+            <p id="role-banner-text"></p>
+            <a class="button primary" href="admin.html">Open the restaurant side</a>
+        </div>
+
+        <div class="section-head account-section-head">
+            <h2 class="section-title">Your orders</h2>
+            <a class="button" href="index.html#menu">Order something</a>
+        </div>
+        <div id="my-orders"></div>
+
+        <div class="section-head account-section-head">
+            <h2 class="section-title">Your bookings</h2>
+            <a class="button" href="index.html#book">Book a table</a>
+        </div>
+        <div id="my-bookings"></div>
+
+        <details class="change-password">
+            <summary>Change your password</summary>
+            <form id="password-form" class="key-form" novalidate>
+                <label class="field">
+                    <span>Current password</span>
+                    <input name="currentPassword" type="password" autocomplete="current-password" required>
+                </label>
+                <label class="field">
+                    <span>New password</span>
+                    <input name="password" type="password" autocomplete="new-password" required minlength="8">
+                </label>
+                <button class="button primary" type="submit">Change it</button>
+                <p class="form-error" id="password-error" role="alert" hidden></p>
+                <p class="fineprint" id="password-ok" hidden>Password changed.</p>
+            </form>
+        </details>
+    </section>
+
+</main>
+
+<footer class="site-footer">
+    <div class="wrap footer-inner">
+        <div>
+            <p class="footer-brand">Basta</p>
+            <p>El Geish Street, Tanta · +20 40 333 1234<br>Open every day, 12:00 – 23:00</p>
+        </div>
+        <p class="footer-note">A student project: the menu, accounts, orders and bookings live in a SQLite database behind a small Express API. The restaurant, its address and its phone number are made up.</p>
+    </div>
+</footer>
+
+<script src="shared.js"></script>
+<script src="account.js"></script>
+</body>
+</html>

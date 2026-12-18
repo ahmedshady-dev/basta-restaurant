@@ -3,40 +3,85 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Basta — orders and bookings</title>
+<title>Basta — restaurant side</title>
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#07070a">
+<meta name="theme-color" content="#12100e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2312100e'/%3E%3Cpath d='M8 12h16v2H8zM9 16h14l-2 9H11z' fill='%23e9a13b'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body class="admin-page">
 
 <header class="site-header">
     <div class="wrap header-inner">
-        <a class="brand" href="./">
+        <a class="brand" href="index.html">
             <span class="brand-name">Basta</span>
-            <span class="brand-note">staff view</span>
+            <span class="brand-note">restaurant side</span>
         </a>
         <nav class="nav" aria-label="Main">
-            <a href="./">Back to the site</a>
+            <a href="index.html">Back to the site</a>
+            <a href="account.html" id="account-link" class="account-link">Account</a>
         </nav>
     </div>
 </header>
 
 <main class="wrap">
 
-    <section class="section">
-        <h1 class="section-title">Orders and bookings</h1>
-        <p class="section-note">Everything the site has saved. This page needs the admin key the server was started with.</p>
+    <section class="section" id="gate">
+        <div class="section-head">
+            <h1 class="section-title">Restaurant side</h1>
+            <p class="section-note">Every order and booking the site takes lands here. Sign in with your own account.</p>
+        </div>
 
-        <form id="key-form" class="key-form">
-            <label class="field">
-                <span>Admin key</span>
-                <input name="key" type="password" autocomplete="current-password" placeholder="ADMIN_KEY">
-            </label>
-            <button class="button primary" type="submit">Open</button>
-            <button class="button" type="button" id="sign-out">Sign out</button>
-        </form>
+        <div class="auth-grid">
+            <form id="signin-form" class="auth-card" novalidate>
+                <h2 class="auth-title">Sign in</h2>
+                <label class="field">
+                    <span>Phone</span>
+                    <input name="phone" type="tel" autocomplete="username" required placeholder="01xxxxxxxxx">
+                </label>
+                <label class="field">
+                    <span>Password</span>
+                    <input name="password" type="password" autocomplete="current-password" required placeholder="Your password">
+                </label>
+                <button class="button primary wide" type="submit">Sign in</button>
+            </form>
+
+            <form id="key-form" class="auth-card" novalidate>
+                <h2 class="auth-title">Admin key</h2>
+                <p class="fineprint">The key the server was started with, for the restaurant's own machines. It counts as the owner.</p>
+                <label class="field">
+                    <span>Admin key</span>
+                    <input name="key" type="password" autocomplete="off" placeholder="ADMIN_KEY">
+                </label>
+                <button class="button wide" type="submit">Open with the key</button>
+            </form>
+        </div>
+
         <p class="form-error" id="admin-error" role="alert" hidden></p>
+
+        <div class="demo-box" id="demo-box" hidden>
+            <h3 class="demo-title">Demo accounts in this preview</h3>
+            <p>No server here, so these are made up. Tap one to fill the form.</p>
+            <div class="demo-buttons">
+                <button class="button" type="button" data-demo-phone="01000000001" data-demo-password="owner12345">Owner</button>
+                <button class="button" type="button" data-demo-phone="01000000002" data-demo-password="staff12345">Staff</button>
+            </div>
+        </div>
+    </section>
+
+    <section id="who" hidden>
+        <div class="account-head">
+            <div>
+                <p class="eyebrow" id="who-role">Staff</p>
+                <h1 class="section-title" id="who-name">Restaurant side</h1>
+                <p class="section-note" id="who-meta"></p>
+            </div>
+            <button class="button" type="button" id="sign-out">Sign out</button>
+        </div>
+    </section>
+
+    <section class="section" id="summary-section" hidden>
+        <div class="stat-grid" id="stat-grid"></div>
     </section>
 
     <section class="section" id="orders-section" hidden>
@@ -53,6 +98,33 @@
             <button class="button" type="button" id="refresh-reservations">Refresh</button>
         </div>
         <div id="reservations-table" class="table-wrap"></div>
+    </section>
+
+    <section class="section" id="people-section" hidden>
+        <div class="section-head">
+            <h2 class="section-title">People</h2>
+            <p class="section-note">The owner adds staff accounts here. Customers make their own when they sign up.</p>
+        </div>
+
+        <form id="staff-form" class="key-form" novalidate>
+            <label class="field">
+                <span>Name</span>
+                <input name="name" required placeholder="Hassan the waiter">
+            </label>
+            <label class="field">
+                <span>Phone (their sign-in)</span>
+                <input name="phone" type="tel" required placeholder="01xxxxxxxxx">
+            </label>
+            <label class="field">
+                <span>Temporary password</span>
+                <input name="password" type="text" required minlength="8" placeholder="At least 8 characters">
+            </label>
+            <button class="button primary" type="submit">Add staff account</button>
+            <p class="form-error" id="staff-error" role="alert" hidden></p>
+            <p class="fineprint" id="staff-ok" hidden></p>
+        </form>
+
+        <div id="people-table" class="table-wrap"></div>
     </section>
 
 </main>

@@ -2,8 +2,9 @@
 
 A small restaurant site that actually works end to end: the menu comes out of a
 database, an order you place is priced and saved on the server, a table booking
-is checked against the bookings already in that slot, and a staff page lists
-both.
+is checked against the bookings already in that slot, and the restaurant side
+lists both as they come in. People sign in: the owner, the staff, and the
+customers, each seeing what belongs to them.
 
 Built to learn how a front end, a back end and a database fit together, so the
 three are kept deliberately separate and small enough to read.
@@ -26,25 +27,36 @@ npm start
 
 Then open **http://localhost:3000**.
 
-The first start creates `data/restaurant.db`, makes the tables and fills the
-menu, so there is nothing to set up by hand. The staff page is at
-**http://localhost:3000/admin.html** and asks for the admin key, which is
-`admin` unless you set one:
+The first start creates `data/restaurant.db`, makes the tables, fills the menu
+and makes the owner account. The owner's phone and password are printed **once**,
+in the terminal, and never shown again — write them down:
 
-```bash
-ADMIN_KEY=something-long npm start
 ```
+Owner account made just now (write this down, it is not shown again):
+phone      01000000001
+password   <twelve random characters>
+```
+
+Set your own instead with `OWNER_PHONE` and `OWNER_PASSWORD`. Sign in at
+**http://localhost:3000/account.html**, then change the password from the
+account page.
 
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `PORT` | `3000` | Port the server listens on |
-| `ADMIN_KEY` | `admin` | Key the staff page sends to `/api/admin/*` |
+| `OWNER_PHONE` | `01000000001` | Phone the owner signs in with, on first start |
+| `OWNER_PASSWORD` | generated | Owner's password on first start, printed once |
+| `ADMIN_KEY` | generated | Second door for `/api/admin/*`, see below |
 | `DB_PATH` | `data/restaurant.db` | Where the SQLite file lives |
+
+There is no default admin key. If `ADMIN_KEY` is not set, one is generated on
+first start and kept in `data/admin-key.txt` (mode 600, and `data/` is in
+`.gitignore`), so it survives a restart without ever living in the code.
 
 Other commands:
 
 ```bash
-npm test        # 14 API tests, against a temporary database
+npm test        # 24 API tests, against a temporary database
 npm run seed    # wipe the menu, orders and bookings, refill the menu (asks first)
 npm run preview # build a static copy of the interface in preview/
 ```
@@ -61,8 +73,14 @@ npm run preview # build a static copy of the interface in preview/
 - **Book a table.** Pick a date, a half-hour slot and how many people. The
   server refuses a slot that is already full and gives you a code like
   `TB-7Q3EN`.
-- **Staff page.** `/admin.html` lists every order and booking and lets you move
-  an order between `new`, `preparing`, `done` and `cancelled`.
+- **Sign in.** `/account.html` signs a customer in or makes them an account, and
+  shows their own orders and bookings. Anyone who signs up from that form is a
+  customer; staff and owner accounts are made by the owner.
+- **Order as a customer.** The order is saved against the account, so it appears
+  in "your orders" and in the restaurant's queue at the same time.
+- **The restaurant side.** `/admin.html` lists every order and booking and lets
+  you move an order between `new`, `preparing`, `done` and `cancelled`. Staff
+  see the queues; the owner also sees the day's figures and the people list.
 
 ## The API
 
@@ -74,10 +92,47 @@ npm run preview # build a static copy of the interface in preview/
 | `GET` | `/api/orders/:reference` | Look an order up by its code |
 | `POST` | `/api/reservations` | Book a table |
 | `GET` | `/api/reservations/:reference` | Look a booking up by its code |
-| `GET` | `/api/admin/orders` | All orders (needs `x-admin-key`) |
+| `POST` | `/api/auth/register` | Make a customer account and sign in |
+| `POST` | `/api/auth/login` | Sign in with phone and password |
+| `POST` | `/api/auth/logout` | End the session |
+| `GET` | `/api/auth/me` | Who is signed in, or `null` |
+| `POST` | `/api/auth/password` | Change your own password |
+| `GET` | `/api/account/orders` | Your own orders |
+| `GET` | `/api/account/reservations` | Your own bookings |
+| `GET` | `/api/admin/orders` | All orders (staff or owner) |
 | `PATCH` | `/api/admin/orders/:id` | Change an order's status |
-| `GET` | `/api/admin/reservations` | All bookings (needs `x-admin-key`) |
+| `GET` | `/api/admin/reservations` | All bookings (staff or owner) |
 | `PATCH` | `/api/admin/reservations/:id` | Change a booking's status |
+| `GET` | `/api/admin/summary` | Today's orders and takings (owner) |
+| `GET` | `/api/admin/users` | Every account, with order counts (owner) |
+| `POST` | `/api/admin/staff` | Make a staff account (owner) |
+| `PATCH` | `/api/admin/users/:id` | Switch an account on or off (owner) |
+
+## Accounts and roles
+
+Three roles, and the server decides what each one may do on every request. The
+browser never decides anything: it sends a session cookie and the server looks
+up who that is.
+
+| | Customer | Staff | Owner |
+| --- | --- | --- | --- |
+| Order and book | yes | yes | yes |
+| See their own orders | yes | yes | yes |
+| See every order and booking | no | yes | yes |
+| Change an order's status | no | yes | yes |
+| Today's figures | no | no | yes |
+| The people list, adding staff, switching accounts off | no | no | yes |
+
+How it works, in three lines:
+
+- **Passwords** are never stored. `scrypt` with a random 16-byte salt, and the
+  hash is compared in constant time.
+- **Sessions** are a random 32-byte token in an `HttpOnly`, `SameSite=Lax`
+  cookie. The database keeps only its SHA-256, so a copy of the database is not
+  a set of live logins.
+- **The admin key** still works and counts as the owner, for the restaurant's
+  own machines. It is optional and has no default: without `ADMIN_KEY` the
+  server generates one and keeps it in `data/admin-key.txt`.
 
 An order in, and the answer:
 

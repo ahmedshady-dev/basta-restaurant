@@ -841,3 +841,176 @@ input:focus, select:focus, textarea:focus {
     .dish:hover { transform: none; }
     .dish:hover .dish-photo img { transform: none; }
 }
+
+/* =========================================================================
+   Accounts: the account page, the sign-in cards and the owner's figures.
+   Same palette as the rest of the site; nothing here is a new colour.
+   ========================================================================= */
+
+.nav a.account-link {
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.nav a.account-link.is-signed-in {
+    color: var(--accent);
+}
+
+.account-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 18px;
+    margin-bottom: 26px;
+    border-bottom: 1px solid var(--hairline);
+}
+
+.account-head .section-title { margin: 4px 0 0; }
+.account-head .section-note { margin: 6px 0 0; }
+
+.auth-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 18px;
+    max-width: 760px;
+}
+
+.auth-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 22px;
+    border: 1px solid var(--hairline);
+    border-radius: 16px;
+    background: var(--panel);
+}
+
+.auth-title {
+    margin: 0 0 2px;
+    font-family: "Aime", Georgia, serif;
+    font-weight: 400;
+    font-size: 20px;
+    letter-spacing: -0.02em;
+}
+
+.demo-box {
+    max-width: 760px;
+    margin-top: 26px;
+    padding: 18px 20px;
+    border: 1px dashed var(--accent-line);
+    border-radius: 14px;
+    background: rgba(233, 161, 59, 0.06);
+}
+
+.demo-title {
+    margin: 0 0 6px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent);
+}
+
+.demo-box p { margin: 0 0 12px; color: var(--ink-soft); font-size: 13.5px; }
+.demo-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.demo-buttons .button { min-height: 38px; padding: 0 16px; font-size: 13.5px; }
+
+.role-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 20px;
+    margin: 0 0 34px;
+    padding: 18px 20px;
+    border: 1px solid var(--accent-line);
+    border-radius: 14px;
+    background: var(--accent-soft);
+}
+
+.role-banner p { margin: 0; max-width: 56ch; color: var(--ink); }
+.role-banner .button { margin-left: auto; }
+
+.account-section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 14px;
+    margin-top: 44px;
+}
+
+.account-section-head .button { min-height: 38px; padding: 0 16px; font-size: 13.5px; }
+
+.status-tag, .role-tag, .account-tag {
+    display: inline-block;
+    padding: 2px 9px;
+    border: 1px solid var(--hairline);
+    border-radius: 999px;
+    color: var(--ink-soft);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.role-tag { border-color: var(--accent-line); color: var(--accent); }
+.account-tag { border-color: rgba(120, 170, 110, 0.45); color: #a9cf9c; }
+
+.change-password {
+    margin-top: 44px;
+    padding-top: 18px;
+    border-top: 1px solid var(--hairline);
+}
+
+.change-password summary {
+    cursor: pointer;
+    color: var(--ink-soft);
+    font-size: 14px;
+}
+
+.change-password summary:hover { color: var(--accent); }
+.change-password form { margin-top: 16px; }
+
+.stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 14px;
+}
+
+.stat {
+    padding: 18px 18px 16px;
+    border: 1px solid var(--hairline);
+    border-radius: 14px;
+    background: var(--panel);
+}
+
+.stat-value {
+    margin: 0;
+    font-family: "Aime", Georgia, serif;
+    font-size: 28px;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+}
+
+.stat-label {
+    margin: 6px 0 0;
+    color: var(--ink-soft);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.button.small {
+    min-height: 32px;
+    padding: 0 12px;
+    font-size: 12.5px;
+}
+
+@media (max-width: 640px) {
+    .account-head { align-items: flex-start; }
+    .role-banner .button { margin-left: 0; }
+    .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .stat-value { font-size: 23px; }
+    .nav a.account-link { display: inline; }
+}

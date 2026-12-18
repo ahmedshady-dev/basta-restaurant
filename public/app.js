@@ -449,3 +449,4 @@ if (hero) {
 
 observeReveals();
 loadMenu();
+prefillContact(checkoutForm);

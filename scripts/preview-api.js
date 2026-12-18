@@ -1,47 +1,60 @@
 /* The static preview's stand-in for the API.
  *
- * The real site talks to Express, which talks to SQLite. A static host can run
- * neither, so this file answers the same requests in the page: the menu comes
- * from menu.json (exported from the real database by build-preview.js), and
- * orders and bookings are kept in memory for the visit.
+ * The real site talks to Express, which talks to SQLite and keeps sessions in
+ * a cookie. A static host can run neither, so this file answers the same
+ * requests in the page: the menu comes from menu.json (exported from the real
+ * database by build-preview.js), and the accounts, orders and bookings are
+ * kept in this browser's localStorage so that what a customer orders shows up
+ * on the restaurant side of the same browser.
  *
  * Nothing here is used by the real app: it is only copied into preview/.
- */
+ * Passwords are stored as plain text because this is a demo with made-up
+ * accounts; the real app hashes them with scrypt and never sees them again. */
 (function () {
     'use strict';
 
+    window.__BASTA_PREVIEW__ = true;
+
     var realFetch = window.fetch.bind(window);
     var menu = null;
-    var orders = [];
-    var reservations = [];
-    var nextOrderId = 1;
-    var nextReservationId = 1;
+    var STORE_KEY = 'basta-preview-v2';
 
-    /* Kept in sessionStorage so the staff page can see what was ordered on the
-       site in the same visit. It still disappears when the tab closes: this is
-       a preview, not a database. */
-    var STORE_KEY = 'basta-preview-store';
+    var DEMO_USERS = [
+        { id: 1, name: 'Mahmoud (owner)', phone: '01000000001', password: 'owner12345', role: 'owner', active: true },
+        { id: 2, name: 'Hassan (staff)', phone: '01000000002', password: 'staff12345', role: 'staff', active: true },
+        { id: 3, name: 'Nour (customer)', phone: '01000000003', password: 'customer12345', role: 'customer', active: true }
+    ];
+
+    var state = {
+        users: DEMO_USERS.slice(),
+        orders: [],
+        reservations: [],
+        nextOrderId: 1,
+        nextReservationId: 1,
+        nextUserId: 4,
+        sessionUserId: null
+    };
 
     try {
-        var stored = JSON.parse(window.sessionStorage.getItem(STORE_KEY) || 'null');
-        if (stored) {
-            orders = stored.orders || [];
-            reservations = stored.reservations || [];
-            nextOrderId = stored.nextOrderId || 1;
-            nextReservationId = stored.nextReservationId || 1;
+        var stored = JSON.parse(window.localStorage.getItem(STORE_KEY) || 'null');
+        if (stored && Array.isArray(stored.users)) {
+            state = {
+                users: stored.users,
+                orders: stored.orders || [],
+                reservations: stored.reservations || [],
+                nextOrderId: stored.nextOrderId || 1,
+                nextReservationId: stored.nextReservationId || 1,
+                nextUserId: stored.nextUserId || 4,
+                sessionUserId: stored.sessionUserId || null
+            };
         }
     } catch (error) {
-        /* private windows can refuse storage; the preview still works */
+        /* private windows can refuse storage; the preview still works this visit */
     }
 
     function remember() {
         try {
-            window.sessionStorage.setItem(STORE_KEY, JSON.stringify({
-                orders: orders,
-                reservations: reservations,
-                nextOrderId: nextOrderId,
-                nextReservationId: nextReservationId
-            }));
+            window.localStorage.setItem(STORE_KEY, JSON.stringify(state));
         } catch (error) {
             /* nothing to do */
         }
@@ -67,6 +80,10 @@
         return prefix + '-' + code;
     }
 
+    function now() {
+        return new Date().toISOString().slice(0, 19).replace('T', ' ');
+    }
+
     function loadMenu() {
         if (menu) return Promise.resolve(menu);
         return realFetch('menu.json')
@@ -84,11 +101,147 @@
         return null;
     }
 
+    /* ---- who is asking ------------------------------------------------- */
+
+    function byPhone(phone) {
+        for (var i = 0; i < state.users.length; i += 1) {
+            if (state.users[i].phone === phone) return state.users[i];
+        }
+        return null;
+    }
+
+    function byId(id) {
+        for (var i = 0; i < state.users.length; i += 1) {
+            if (state.users[i].id === id) return state.users[i];
+        }
+        return null;
+    }
+
+    function current() {
+        var user = state.sessionUserId ? byId(state.sessionUserId) : null;
+        return user && user.active ? user : null;
+    }
+
+    function publicUser(user) {
+        return user ? { id: user.id, name: user.name, phone: user.phone, role: user.role } : null;
+    }
+
+    function isStaff(user) {
+        return Boolean(user) && (user.role === 'owner' || user.role === 'staff');
+    }
+
+    /* The real server checks the key against ADMIN_KEY; the preview accepts any
+       key, because there is no server to hold a secret. */
+    function hasKey(options) {
+        var headers = options.headers || {};
+        var value = headers['x-admin-key'] || headers['X-Admin-Key'];
+        return Boolean(value);
+    }
+
+    function guardStaff(options) {
+        var user = current();
+        return isStaff(user) || hasKey(options) ? user : null;
+    }
+
     window.fetch = function (input, init) {
         var options = init || {};
         var raw = typeof input === 'string' ? input : input.url;
         var path = new URL(raw, window.location.href).pathname;
         var method = (options.method || 'GET').toUpperCase();
+        var body = {};
+
+        try {
+            body = JSON.parse(options.body || '{}');
+        } catch (error) {
+            body = {};
+        }
+
+        /* -- accounts ---------------------------------------------------- */
+
+        if (path.endsWith('/api/auth/me')) {
+            return json({ user: publicUser(current()) });
+        }
+
+        if (path.endsWith('/api/auth/register') && method === 'POST') {
+            if (!body.name || String(body.name).trim().length < 2) {
+                return fail(400, 'invalid_name', 'Please give a name of at least two letters.');
+            }
+            if (!body.phone || !/^\+?[0-9][0-9 -]{7,18}$/.test(String(body.phone).trim())) {
+                return fail(400, 'invalid_phone', 'Please give a phone number we can call.');
+            }
+            if (!body.password || String(body.password).length < 8) {
+                return fail(400, 'weak_password', 'Use at least 8 characters for the password.');
+            }
+            if (byPhone(String(body.phone).trim())) {
+                return fail(409, 'phone_taken', 'That phone number already has an account. Sign in instead.');
+            }
+
+            var created = {
+                id: state.nextUserId++,
+                name: String(body.name).trim(),
+                phone: String(body.phone).trim(),
+                password: String(body.password),
+                role: 'customer',
+                active: true
+            };
+            state.users.push(created);
+            state.sessionUserId = created.id;
+            remember();
+            return json({ user: publicUser(created) }, 201);
+        }
+
+        if (path.endsWith('/api/auth/login') && method === 'POST') {
+            var found = byPhone(String(body.phone || '').trim());
+            if (!found || found.password !== body.password) {
+                return fail(401, 'bad_credentials', 'That phone number and password do not match.');
+            }
+            if (!found.active) {
+                return fail(403, 'account_disabled', 'That account has been switched off. Ask the restaurant.');
+            }
+            state.sessionUserId = found.id;
+            remember();
+            return json({ user: publicUser(found) });
+        }
+
+        if (path.endsWith('/api/auth/logout') && method === 'POST') {
+            state.sessionUserId = null;
+            remember();
+            return json({ ok: true });
+        }
+
+        if (path.endsWith('/api/auth/password') && method === 'POST') {
+            var me = current();
+            if (!me) return fail(401, 'sign_in_required', 'Sign in first.');
+            if (me.password !== body.currentPassword) {
+                return fail(400, 'bad_password', 'That is not your current password.');
+            }
+            if (!body.password || String(body.password).length < 8) {
+                return fail(400, 'weak_password', 'Use at least 8 characters for the new password.');
+            }
+            me.password = String(body.password);
+            remember();
+            return json({ ok: true });
+        }
+
+        /* -- the customer's own history ---------------------------------- */
+
+        if (path.endsWith('/api/account/orders')) {
+            var owner = current();
+            if (!owner) return fail(401, 'sign_in_required', 'Sign in to see your account.');
+            return json({
+                orders: state.orders.filter(function (order) { return order.userId === owner.id; })
+            });
+        }
+
+        if (path.endsWith('/api/account/reservations')) {
+            var booker = current();
+            if (!booker) return fail(401, 'sign_in_required', 'Sign in to see your account.');
+            return json({
+                reservations: state.reservations.filter(function (booking) { return booking.userId === booker.id; })
+            });
+        }
+
+        /* -- menu and orders --------------------------------------------- */
 
         if (path.endsWith('/api/menu')) {
             return loadMenu().then(function (data) { return json(data); });
@@ -96,9 +249,9 @@
 
         if (path.endsWith('/api/orders') && method === 'POST') {
             return loadMenu().then(function () {
-                var body = JSON.parse(options.body || '{}');
                 var items = [];
                 var total = 0;
+                var signedIn = current();
 
                 for (var i = 0; i < body.items.length; i += 1) {
                     var dish = findDish(body.items[i].dishId);
@@ -113,67 +266,182 @@
                 }
 
                 var order = {
-                    id: nextOrderId++,
+                    id: state.nextOrderId++,
                     reference: reference('BK'),
                     status: 'new',
                     customerName: body.customer.name,
                     phone: body.customer.phone,
                     note: body.note || '',
                     totalCents: total,
-                    createdAt: new Date().toISOString().slice(0, 19).replace('T', ' '),
+                    userId: signedIn ? signedIn.id : null,
+                    account: signedIn ? signedIn.phone : null,
+                    createdAt: now(),
                     items: items
                 };
-                orders.unshift(order);
+                state.orders.unshift(order);
                 remember();
                 return json({ order: order }, 201);
             });
         }
 
         if (path.endsWith('/api/reservations') && method === 'POST') {
-            var booking = JSON.parse(options.body || '{}');
+            var signedInBooker = current();
             var reservation = {
-                id: nextReservationId++,
+                id: state.nextReservationId++,
                 reference: reference('TB'),
-                name: booking.name,
-                phone: booking.phone,
-                date: booking.date,
-                time: booking.time,
-                partySize: booking.partySize,
-                note: booking.note || '',
+                name: body.name,
+                phone: body.phone,
+                date: body.date,
+                time: body.time,
+                partySize: body.partySize,
+                note: body.note || '',
                 status: 'booked',
-                createdAt: new Date().toISOString().slice(0, 19).replace('T', ' ')
+                userId: signedInBooker ? signedInBooker.id : null,
+                createdAt: now()
             };
-            reservations.unshift(reservation);
+            state.reservations.unshift(reservation);
             remember();
             return json({ reservation: reservation }, 201);
         }
 
+        /* -- the restaurant side ----------------------------------------- */
+
         if (path.endsWith('/api/admin/orders') && method === 'GET') {
-            return json({ orders: orders });
+            if (!guardStaff(options)) return fail(401, 'unauthorized', 'Sign in with a staff or owner account to see this.');
+            return json({ orders: state.orders });
         }
 
         if (path.endsWith('/api/admin/reservations') && method === 'GET') {
-            return json({ reservations: reservations });
+            if (!guardStaff(options)) return fail(401, 'unauthorized', 'Sign in with a staff or owner account to see this.');
+            return json({ reservations: state.reservations });
         }
 
         if (path.indexOf('/api/admin/orders/') !== -1 && method === 'PATCH') {
+            if (!guardStaff(options)) return fail(401, 'unauthorized', 'Sign in with a staff or owner account to see this.');
             var orderId = Number(path.split('/').pop());
-            var status = JSON.parse(options.body || '{}').status;
-            orders.forEach(function (order) {
-                if (order.id === orderId) order.status = status;
+            state.orders.forEach(function (order) {
+                if (order.id === orderId) order.status = body.status;
             });
             remember();
-            return json({ ok: true, status: status });
+            return json({ ok: true, status: body.status });
         }
 
         if (path.indexOf('/api/admin/reservations/') !== -1 && method === 'PATCH') {
+            if (!guardStaff(options)) return fail(401, 'unauthorized', 'Sign in with a staff or owner account to see this.');
             var reservationId = Number(path.split('/').pop());
-            var nextStatus = JSON.parse(options.body || '{}').status;
-            reservations.forEach(function (reservation) {
-                if (reservation.id === reservationId) reservation.status = nextStatus;
+            state.reservations.forEach(function (booking) {
+                if (booking.id === reservationId) booking.status = body.status;
             });
             remember();
-            return json({ ok: true, status: nextStatus });
+            return json({ ok: true, status: body.status });
+        }
+
+        if (path.endsWith('/api/admin/summary')) {
+            var viewer = current();
+            if (!isStaff(viewer) && !hasKey(options)) {
+                return fail(viewer ? 403 : 401, 'unauthorized', 'Only the owner can do that.');
+            }
+            if (viewer && viewer.role !== 'owner' && !hasKey(options)) {
+                return fail(403, 'not_allowed', 'Only the owner can do that.');
+            }
+
+            var live = state.orders.filter(function (order) { return order.status !== 'cancelled'; });
+            var today = live.filter(function (order) {
+                return order.createdAt.slice(0, 10) === now().slice(0, 10);
+            });
+
+            return json({
+                summary: {
+                    orders: live.length,
+                    revenueCents: live.reduce(function (sum, order) { return sum + order.totalCents; }, 0),
+                    todayOrders: today.length,
+                    todayRevenueCents: today.reduce(function (sum, order) { return sum + order.totalCents; }, 0),
+                    openBookings: state.reservations.filter(function (b) { return b.status === 'booked'; }).length,
+                    customers: state.users.filter(function (u) { return u.role === 'customer' && u.active; }).length
+                }
+            });
+        }
+
+        if (path.endsWith('/api/admin/users') && method === 'GET') {
+            var looker = current();
+            if (!isStaff(looker) && !hasKey(options)) {
+                return fail(looker ? 403 : 401, 'unauthorized', 'Only the owner can do that.');
+            }
+            if (looker && looker.role !== 'owner' && !hasKey(options)) {
+                return fail(403, 'not_allowed', 'Only the owner can do that.');
+            }
+
+            var order = { owner: 0, staff: 1, customer: 2 };
+            var users = state.users.slice().sort(function (a, b) { return order[a.role] - order[b.role]; });
+
+            return json({
+                users: users.map(function (user) {
+                    var mine = state.orders.filter(function (item) {
+                        return item.userId === user.id && item.status !== 'cancelled';
+                    });
+                    return {
+                        id: user.id,
+                        name: user.name,
+                        phone: user.phone,
+                        role: user.role,
+                        active: user.active,
+                        createdAt: user.createdAt || '',
+                        orderCount: mine.length,
+                        spendCents: mine.reduce(function (sum, item) { return sum + item.totalCents; }, 0)
+                    };
+                })
+            });
+        }
+
+        if (path.endsWith('/api/admin/staff') && method === 'POST') {
+            var boss = current();
+            if (!isStaff(boss) && !hasKey(options)) {
+                return fail(boss ? 403 : 401, 'unauthorized', 'Only the owner can do that.');
+            }
+            if (boss && boss.role !== 'owner' && !hasKey(options)) {
+                return fail(403, 'not_allowed', 'Only the owner can do that.');
+            }
+            if (!body.name || String(body.name).trim().length < 2) {
+                return fail(400, 'invalid_name', 'Please give the staff member a name.');
+            }
+            if (byPhone(String(body.phone || '').trim())) {
+                return fail(409, 'phone_taken', 'That phone number already has an account.');
+            }
+            if (!body.password || String(body.password).length < 8) {
+                return fail(400, 'weak_password', 'Use at least 8 characters for the password.');
+            }
+
+            var staff = {
+                id: state.nextUserId++,
+                name: String(body.name).trim(),
+                phone: String(body.phone).trim(),
+                password: String(body.password),
+                role: 'staff',
+                active: true
+            };
+            state.users.push(staff);
+            remember();
+            return json({ user: publicUser(staff) }, 201);
+        }
+
+        if (path.indexOf('/api/admin/users/') !== -1 && method === 'PATCH') {
+            var changer = current();
+            if (!isStaff(changer) && !hasKey(options)) {
+                return fail(changer ? 403 : 401, 'unauthorized', 'Only the owner can do that.');
+            }
+            if (changer && changer.role !== 'owner' && !hasKey(options)) {
+                return fail(403, 'not_allowed', 'Only the owner can do that.');
+            }
+
+            var target = byId(Number(path.split('/').pop()));
+            if (!target) return fail(404, 'not_found', 'No account with that id.');
+            if (target.role === 'owner') {
+                return fail(400, 'not_allowed', 'The owner account cannot be switched off here.');
+            }
+            target.active = Boolean(body.active);
+            if (!target.active && state.sessionUserId === target.id) state.sessionUserId = null;
+            remember();
+            return json({ ok: true, active: target.active });
         }
 
         return realFetch(input, init);

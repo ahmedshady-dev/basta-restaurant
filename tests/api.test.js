@@ -14,9 +14,11 @@ const os = require('node:os');
 const path = require('node:path');
 
 const { openDatabase, seed } = require('../server/db');
+const auth = require('../server/auth');
 const { createApp, SLOT_CAPACITY } = require('../server/app');
 
 const ADMIN_KEY = 'test-key';
+const OWNER = { phone: '01000000001', password: 'owner-password-1' };
 
 let db;
 let server;
@@ -37,6 +39,9 @@ test.before(async () => {
     server = app.listen(0);
     await new Promise((resolve) => server.once('listening', resolve));
     baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+    /* The restaurant's owner, the same way the server makes one at first start. */
+    auth.ensureOwner(db, { phone: OWNER.phone, password: OWNER.password });
 
     const response = await fetch(`${baseUrl}/api/menu`);
     menu = await response.json();
@@ -303,4 +308,190 @@ test('the site and the admin page are served', async () => {
     assert.equal(missing.status, 404);
     const body = await missing.json();
     assert.equal(body.error.code, 'no_route');
+});
+
+/* ---- accounts ---------------------------------------------------------- */
+
+/* A browser keeps the cookie for us; a test has to do it by hand. */
+function cookieFrom(response) {
+    const header = response.headers.get('set-cookie') || '';
+    return header.split(';')[0];
+}
+
+async function signIn(phone, password) {
+    const response = await post('/api/auth/login', { phone, password });
+    return { response, cookie: cookieFrom(response) };
+}
+
+function withCookie(pathname, cookie, options = {}) {
+    return fetch(`${baseUrl}${pathname}`, {
+        ...options,
+        headers: { 'Content-Type': 'application/json', cookie, ...(options.headers || {}) }
+    });
+}
+
+test('a customer can make an account and is signed in straight away', async () => {
+    const response = await post('/api/auth/register', {
+        name: 'Nour Adel',
+        phone: '01112223333',
+        password: 'nour-password-1'
+    });
+
+    assert.equal(response.status, 201);
+    const { user } = await response.json();
+    assert.equal(user.role, 'customer', 'a public signup is always a customer');
+    assert.equal(user.phone, '01112223333');
+    assert.equal(user.password_hash, undefined, 'the hash never leaves the server');
+
+    const cookie = cookieFrom(response);
+    assert.match(cookie, /^basta_session=[0-9a-f]{64}$/);
+
+    const me = await withCookie('/api/auth/me', cookie);
+    const body = await me.json();
+    assert.equal(body.user.name, 'Nour Adel');
+});
+
+test('signup refuses a weak password and a phone that is taken', async () => {
+    const weak = await post('/api/auth/register', {
+        name: 'Someone', phone: '01199998888', password: 'short'
+    });
+    assert.equal(weak.status, 400);
+    assert.equal((await weak.json()).error.code, 'weak_password');
+
+    const taken = await post('/api/auth/register', {
+        name: 'Someone else', phone: '01112223333', password: 'another-password'
+    });
+    assert.equal(taken.status, 409);
+    assert.equal((await taken.json()).error.code, 'phone_taken');
+});
+
+test('the wrong password does not sign anyone in', async () => {
+    const { response, cookie } = await signIn('01112223333', 'not-the-password');
+    assert.equal(response.status, 401);
+    assert.equal(cookie, '', 'no session cookie is handed out');
+});
+
+test('an order placed while signed in belongs to that account', async () => {
+    const { cookie } = await signIn('01112223333', 'nour-password-1');
+    const dish = firstDish();
+
+    const placed = await withCookie('/api/orders', cookie, {
+        method: 'POST',
+        body: JSON.stringify({
+            customer: { name: 'Nour Adel', phone: '01112223333' },
+            items: [{ dishId: dish.id, quantity: 1 }]
+        })
+    });
+
+    assert.equal(placed.status, 201);
+    const { order } = await placed.json();
+    assert.equal(order.account, '01112223333');
+
+    const mine = await withCookie('/api/account/orders', cookie);
+    const { orders } = await mine.json();
+    assert.ok(orders.some((row) => row.reference === order.reference));
+    assert.ok(orders.every((row) => row.userId !== null), 'only this account\'s orders come back');
+
+    /* and the restaurant sees it in the queue, with the customer's details */
+    const queue = await fetch(`${baseUrl}/api/admin/orders`, { headers: { 'x-admin-key': ADMIN_KEY } });
+    const queueBody = await queue.json();
+    const seen = queueBody.orders.find((row) => row.reference === order.reference);
+    assert.ok(seen, 'the order reaches the restaurant');
+    assert.equal(seen.phone, '01112223333');
+    assert.equal(seen.items.length, 1);
+});
+
+test('a customer cannot open the restaurant\'s side', async () => {
+    const { cookie } = await signIn('01112223333', 'nour-password-1');
+
+    const queue = await withCookie('/api/admin/orders', cookie);
+    assert.equal(queue.status, 401);
+
+    const people = await withCookie('/api/admin/users', cookie);
+    assert.equal(people.status, 401);
+});
+
+test('the owner adds a staff account, and staff can see the queue but not the people list', async () => {
+    const { cookie: ownerCookie } = await signIn(OWNER.phone, OWNER.password);
+
+    const created = await withCookie('/api/admin/staff', ownerCookie, {
+        method: 'POST',
+        body: JSON.stringify({ name: 'Hassan the waiter', phone: '01277776666', password: 'staff-password-1' })
+    });
+    assert.equal(created.status, 201);
+    assert.equal((await created.json()).user.role, 'staff');
+
+    const { response: staffLogin, cookie: staffCookie } = await signIn('01277776666', 'staff-password-1');
+    assert.equal(staffLogin.status, 200);
+
+    const queue = await withCookie('/api/admin/orders', staffCookie);
+    assert.equal(queue.status, 200, 'staff work the queue');
+
+    const people = await withCookie('/api/admin/users', staffCookie);
+    assert.equal(people.status, 403, 'the people list is the owner\'s');
+
+    const summary = await withCookie('/api/admin/summary', staffCookie);
+    assert.equal(summary.status, 403);
+});
+
+test('the owner sees every order, every account, and the day\'s takings', async () => {
+    const { cookie } = await signIn(OWNER.phone, OWNER.password);
+
+    const people = await withCookie('/api/admin/users', cookie);
+    const body = await people.json();
+    assert.equal(people.status, 200);
+    assert.ok(body.users.some((user) => user.role === 'owner'));
+    assert.ok(body.users.some((user) => user.role === 'staff'));
+    assert.ok(body.users.some((user) => user.role === 'customer' && user.orderCount >= 1));
+
+    const summary = await withCookie('/api/admin/summary', cookie);
+    const { summary: figures } = await summary.json();
+    assert.ok(figures.orders >= 1);
+    assert.ok(figures.revenueCents > 0);
+    assert.ok(figures.customers >= 1);
+});
+
+test('switching an account off ends its session and its sign-in', async () => {
+    const { cookie: ownerCookie } = await signIn(OWNER.phone, OWNER.password);
+    const { cookie: customerCookie } = await signIn('01112223333', 'nour-password-1');
+
+    const people = await (await withCookie('/api/admin/users', ownerCookie)).json();
+    const customer = people.users.find((user) => user.phone === '01112223333');
+
+    const off = await withCookie(`/api/admin/users/${customer.id}`, ownerCookie, {
+        method: 'PATCH',
+        body: JSON.stringify({ active: false })
+    });
+    assert.equal(off.status, 200);
+
+    const after = await withCookie('/api/account/orders', customerCookie);
+    assert.equal(after.status, 401, 'the old session stops working');
+
+    const blocked = await post('/api/auth/login', { phone: '01112223333', password: 'nour-password-1' });
+    assert.equal(blocked.status, 403);
+
+    /* put it back so the rest of the file is not affected */
+    await withCookie(`/api/admin/users/${customer.id}`, ownerCookie, {
+        method: 'PATCH',
+        body: JSON.stringify({ active: true })
+    });
+});
+
+test('the owner account cannot be switched off from the people list', async () => {
+    const { cookie } = await signIn(OWNER.phone, OWNER.password);
+    const people = await (await withCookie('/api/admin/users', cookie)).json();
+    const owner = people.users.find((user) => user.role === 'owner');
+
+    const attempt = await withCookie(`/api/admin/users/${owner.id}`, cookie, {
+        method: 'PATCH',
+        body: JSON.stringify({ active: false })
+    });
+    assert.equal(attempt.status, 400);
+    assert.equal((await attempt.json()).error.code, 'not_allowed');
+});
+
+test('the account page is served', async () => {
+    const page = await fetch(`${baseUrl}/account.html`);
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), /Basta/);
 });

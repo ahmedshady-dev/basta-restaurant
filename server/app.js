@@ -14,6 +14,7 @@
 
 const path = require('node:path');
 const express = require('express');
+const auth = require('./auth');
 
 const MAX_PARTY_SIZE = 20;
 const SLOT_CAPACITY = 24;          // guests the kitchen seats in one half-hour
@@ -80,6 +81,15 @@ function createApp({ db, adminKey, publicDir }) {
     const app = express();
     app.disable('x-powered-by');
     app.use(express.json({ limit: '64kb' }));
+
+    /* Every request knows who is asking. Nothing is trusted from the browser
+       beyond the session token in an HttpOnly cookie. */
+    app.use((req, res, next) => {
+        const token = auth.readCookies(req.headers.cookie)[auth.SESSION_COOKIE] || '';
+        req.sessionToken = token;
+        req.user = auth.readSession(db, token);
+        next();
+    });
 
     /* -- menu ------------------------------------------------------------ */
 
@@ -178,8 +188,8 @@ function createApp({ db, adminKey, publicDir }) {
         const totalCents = items.reduce((sum, line) => sum + line.unitPriceCents * line.quantity, 0);
 
         const insertOrder = db.prepare(`
-            INSERT INTO orders (reference, customer_name, phone, note, total_cents)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO orders (reference, customer_name, phone, note, total_cents, user_id)
+            VALUES (?, ?, ?, ?, ?, ?)
         `);
         const insertItem = db.prepare(`
             INSERT INTO order_items (order_id, dish_id, name, unit_price_cents, quantity)
@@ -188,7 +198,8 @@ function createApp({ db, adminKey, publicDir }) {
 
         const create = db.transaction(() => {
             const reference = newReference(db, 'orders', 'BK');
-            const { lastInsertRowid } = insertOrder.run(reference, name, phone, note, totalCents);
+            const { lastInsertRowid } = insertOrder.run(reference, name, phone, note, totalCents,
+                                                       req.user ? req.user.id : null);
             for (const line of items) {
                 insertItem.run(lastInsertRowid, line.dishId, line.name, line.unitPriceCents, line.quantity);
             }
@@ -201,6 +212,7 @@ function createApp({ db, adminKey, publicDir }) {
                 id: created.id,
                 reference: created.reference,
                 status: 'new',
+                account: req.user ? req.user.phone : null,
                 customerName: name,
                 phone,
                 note,
@@ -222,6 +234,7 @@ function createApp({ db, adminKey, publicDir }) {
             phone: row.phone,
             note: row.note,
             totalCents: row.total_cents,
+            userId: row.user_id,
             createdAt: row.created_at,
             items: orderItemsStatement.all(row.id)
         };
@@ -276,9 +289,10 @@ function createApp({ db, adminKey, publicDir }) {
             }
             const reference = newReference(db, 'reservations', 'TB');
             const { lastInsertRowid } = db.prepare(`
-                INSERT INTO reservations (reference, name, phone, date, time, party_size, note)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-            `).run(reference, name, phone, date, time, partySize, note);
+                INSERT INTO reservations (reference, name, phone, date, time, party_size, note, user_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            `).run(reference, name, phone, date, time, partySize, note,
+                   req.user ? req.user.id : null);
             return { id: Number(lastInsertRowid), reference };
         });
 
@@ -315,6 +329,7 @@ function createApp({ db, adminKey, publicDir }) {
             partySize: row.party_size,
             note: row.note,
             status: row.status,
+            userId: row.user_id,
             createdAt: row.created_at
         };
     }
@@ -325,24 +340,144 @@ function createApp({ db, adminKey, publicDir }) {
         res.json({ reservation: readReservation(row) });
     });
 
-    /* -- admin ----------------------------------------------------------- */
+    /* -- accounts -------------------------------------------------------- */
 
-    function requireAdmin(req, res, next) {
-        if (!adminKey) {
-            return fail(res, 503, 'admin_disabled', 'The admin key is not set on this server.');
+    function publicUser(user) {
+        return user ? { id: user.id, name: user.name, phone: user.phone, role: user.role } : null;
+    }
+
+    function startSession(res, userId) {
+        const { token } = auth.createSession(db, userId);
+        res.setHeader('Set-Cookie', auth.sessionCookie(token));
+    }
+
+    app.get('/api/auth/me', (req, res) => {
+        res.json({ user: publicUser(req.user) });
+    });
+
+    app.post('/api/auth/register', (req, res) => {
+        const body = req.body || {};
+        const name = text(body.name, 60);
+        const phone = text(body.phone, 20);
+        const password = typeof body.password === 'string' ? body.password : '';
+
+        if (name.length < 2) {
+            return fail(res, 400, 'invalid_name', 'Please give a name of at least two letters.');
         }
-        if (req.get('x-admin-key') !== adminKey) {
-            return fail(res, 401, 'unauthorized', 'That admin key is not right.');
+        if (!isPhone(phone)) {
+            return fail(res, 400, 'invalid_phone', 'Please give a phone number we can call.');
         }
+        if (password.length < 8) {
+            return fail(res, 400, 'weak_password', 'Use at least 8 characters for the password.');
+        }
+        if (auth.findByPhone(db, phone)) {
+            return fail(res, 409, 'phone_taken', 'That phone number already has an account. Sign in instead.');
+        }
+
+        /* Anyone who signs up here is a customer. Staff and owners are made by
+           the owner, never by whoever fills in a public form. */
+        const id = auth.createUser(db, { name, phone, password, role: 'customer' });
+        startSession(res, id);
+        res.status(201).json({ user: { id, name, phone, role: 'customer' } });
+    });
+
+    app.post('/api/auth/login', (req, res) => {
+        const body = req.body || {};
+        const phone = text(body.phone, 20);
+        const password = typeof body.password === 'string' ? body.password : '';
+        const user = auth.findByPhone(db, phone);
+
+        if (!user || !auth.verifyPassword(password, user.password_hash, user.password_salt)) {
+            return fail(res, 401, 'bad_credentials', 'That phone number and password do not match.');
+        }
+        if (user.active !== 1) {
+            return fail(res, 403, 'account_disabled', 'That account has been switched off. Ask the restaurant.');
+        }
+
+        startSession(res, user.id);
+        res.json({ user: publicUser(user) });
+    });
+
+    app.post('/api/auth/password', (req, res) => {
+        if (!req.user) return fail(res, 401, 'sign_in_required', 'Sign in first.');
+        const body = req.body || {};
+        const current = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+        const next = typeof body.password === 'string' ? body.password : '';
+
+        const row = db.prepare('SELECT password_hash, password_salt FROM users WHERE id = ?').get(req.user.id);
+        if (!auth.verifyPassword(current, row.password_hash, row.password_salt)) {
+            return fail(res, 400, 'bad_password', 'That is not your current password.');
+        }
+        if (next.length < 8) {
+            return fail(res, 400, 'weak_password', 'Use at least 8 characters for the new password.');
+        }
+
+        const { hash, salt } = auth.hashPassword(next);
+        db.prepare('UPDATE users SET password_hash = ?, password_salt = ? WHERE id = ?')
+            .run(hash, salt, req.user.id);
+        res.json({ ok: true });
+    });
+
+    app.post('/api/auth/logout', (req, res) => {
+        auth.destroySession(db, req.sessionToken);
+        res.setHeader('Set-Cookie', auth.sessionCookie('', { clear: true }));
+        res.json({ ok: true });
+    });
+
+    /* -- the customer's own orders --------------------------------------- */
+
+    function requireCustomer(req, res, next) {
+        if (!req.user) return fail(res, 401, 'sign_in_required', 'Sign in to see your account.');
         return next();
     }
 
-    app.get('/api/admin/orders', requireAdmin, (req, res) => {
+    app.get('/api/account/orders', requireCustomer, (req, res) => {
+        const rows = db.prepare('SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC LIMIT 100')
+            .all(req.user.id);
+        res.json({ orders: rows.map(readOrder) });
+    });
+
+    app.get('/api/account/reservations', requireCustomer, (req, res) => {
+        const rows = db.prepare('SELECT * FROM reservations WHERE user_id = ? ORDER BY date DESC, time DESC LIMIT 100')
+            .all(req.user.id);
+        res.json({ reservations: rows.map(readReservation) });
+    });
+
+    /* -- who may look at the restaurant's side ---------------------------- */
+
+    function keyMatches(req) {
+        return Boolean(adminKey) && req.get('x-admin-key') === adminKey;
+    }
+
+    function isStaff(req) {
+        return Boolean(req.user) && (req.user.role === 'owner' || req.user.role === 'staff');
+    }
+
+    function isOwner(req) {
+        return Boolean(req.user) && req.user.role === 'owner';
+    }
+
+    /* The staff queue is open to a signed-in staff or owner account, and to the
+       admin key, which is how the server has always been opened locally. */
+    function requireStaff(req, res, next) {
+        if (isStaff(req) || keyMatches(req)) return next();
+        return fail(res, 401, 'unauthorized', 'Sign in with a staff or owner account to see this.');
+    }
+
+    /* The people list and adding staff are the owner's alone. The admin key
+       counts as the owner, because it is the key the restaurant itself holds. */
+    function requireOwner(req, res, next) {
+        if (isOwner(req) || keyMatches(req)) return next();
+        if (isStaff(req)) return fail(res, 403, 'not_allowed', 'Only the owner can do that.');
+        return fail(res, 401, 'unauthorized', 'Sign in with the owner account to see this.');
+    }
+
+    app.get('/api/admin/orders', requireStaff, (req, res) => {
         const rows = db.prepare('SELECT * FROM orders ORDER BY id DESC LIMIT 200').all();
         res.json({ orders: rows.map(readOrder) });
     });
 
-    app.patch('/api/admin/orders/:id', requireAdmin, (req, res) => {
+    app.patch('/api/admin/orders/:id', requireStaff, (req, res) => {
         const allowed = ['new', 'preparing', 'done', 'cancelled'];
         const status = text((req.body || {}).status, 20);
         if (!allowed.includes(status)) {
@@ -353,12 +488,12 @@ function createApp({ db, adminKey, publicDir }) {
         res.json({ ok: true, status });
     });
 
-    app.get('/api/admin/reservations', requireAdmin, (req, res) => {
+    app.get('/api/admin/reservations', requireStaff, (req, res) => {
         const rows = db.prepare('SELECT * FROM reservations ORDER BY date DESC, time DESC LIMIT 200').all();
         res.json({ reservations: rows.map(readReservation) });
     });
 
-    app.patch('/api/admin/reservations/:id', requireAdmin, (req, res) => {
+    app.patch('/api/admin/reservations/:id', requireStaff, (req, res) => {
         const allowed = ['booked', 'seated', 'cancelled'];
         const status = text((req.body || {}).status, 20);
         if (!allowed.includes(status)) {
@@ -367,6 +502,96 @@ function createApp({ db, adminKey, publicDir }) {
         const { changes } = db.prepare('UPDATE reservations SET status = ? WHERE id = ?').run(status, Number(req.params.id));
         if (!changes) return fail(res, 404, 'not_found', 'No booking with that id.');
         res.json({ ok: true, status });
+    });
+
+    /* -- the owner's side ------------------------------------------------ */
+
+    app.get('/api/admin/summary', requireOwner, (req, res) => {
+        const all = db.prepare(`
+            SELECT COUNT(*) AS orders, COALESCE(SUM(total_cents), 0) AS revenue
+            FROM orders WHERE status != 'cancelled'
+        `).get();
+        const today = db.prepare(`
+            SELECT COUNT(*) AS orders, COALESCE(SUM(total_cents), 0) AS revenue
+            FROM orders WHERE status != 'cancelled' AND date(created_at) = date('now')
+        `).get();
+        const bookings = db.prepare("SELECT COUNT(*) AS count FROM reservations WHERE status = 'booked'").get();
+        const customers = db.prepare("SELECT COUNT(*) AS count FROM users WHERE role = 'customer' AND active = 1").get();
+
+        res.json({
+            summary: {
+                orders: all.orders,
+                revenueCents: all.revenue,
+                todayOrders: today.orders,
+                todayRevenueCents: today.revenue,
+                openBookings: bookings.count,
+                customers: customers.count
+            }
+        });
+    });
+
+    app.get('/api/admin/users', requireOwner, (req, res) => {
+        const rows = db.prepare(`
+            SELECT u.id, u.name, u.phone, u.role, u.active, u.created_at AS createdAt,
+                   (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id) AS orderCount,
+                   (SELECT COALESCE(SUM(o.total_cents), 0) FROM orders o
+                     WHERE o.user_id = u.id AND o.status != 'cancelled') AS spendCents
+            FROM users u
+            ORDER BY CASE u.role WHEN 'owner' THEN 0 WHEN 'staff' THEN 1 ELSE 2 END, u.id
+        `).all();
+
+        res.json({
+            users: rows.map((row) => ({
+                id: row.id,
+                name: row.name,
+                phone: row.phone,
+                role: row.role,
+                active: row.active === 1,
+                createdAt: row.createdAt,
+                orderCount: row.orderCount,
+                spendCents: row.spendCents
+            }))
+        });
+    });
+
+    app.post('/api/admin/staff', requireOwner, (req, res) => {
+        const body = req.body || {};
+        const name = text(body.name, 60);
+        const phone = text(body.phone, 20);
+        const password = typeof body.password === 'string' ? body.password : '';
+
+        if (name.length < 2) {
+            return fail(res, 400, 'invalid_name', 'Please give the staff member a name.');
+        }
+        if (!isPhone(phone)) {
+            return fail(res, 400, 'invalid_phone', 'Please give a phone number they can sign in with.');
+        }
+        if (password.length < 8) {
+            return fail(res, 400, 'weak_password', 'Use at least 8 characters for the password.');
+        }
+        if (auth.findByPhone(db, phone)) {
+            return fail(res, 409, 'phone_taken', 'That phone number already has an account.');
+        }
+
+        const id = auth.createUser(db, { name, phone, password, role: 'staff' });
+        res.status(201).json({ user: { id, name, phone, role: 'staff' } });
+    });
+
+    app.patch('/api/admin/users/:id', requireOwner, (req, res) => {
+        const body = req.body || {};
+        if (typeof body.active !== 'boolean') {
+            return fail(res, 400, 'invalid_request', 'Send { "active": true } or { "active": false }.');
+        }
+
+        const target = db.prepare('SELECT id, role FROM users WHERE id = ?').get(Number(req.params.id));
+        if (!target) return fail(res, 404, 'not_found', 'No account with that id.');
+        if (target.role === 'owner') {
+            return fail(res, 400, 'not_allowed', 'The owner account cannot be switched off here.');
+        }
+
+        db.prepare('UPDATE users SET active = ? WHERE id = ?').run(body.active ? 1 : 0, target.id);
+        if (!body.active) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(target.id);
+        res.json({ ok: true, active: body.active });
     });
 
     /* -- the site -------------------------------------------------------- */

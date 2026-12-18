@@ -63,8 +63,8 @@ fs.copyFileSync(path.join(__dirname, 'preview-api.js'), path.join(outDir, 'previ
 
 const BANNER = `
 <div class="preview-banner" role="note">
-    <strong>Static preview.</strong> The menu is exported from the app's database; orders and bookings here are not saved anywhere.
-    Run the app locally for the real thing — the setup is in the README.
+    <strong>Static preview.</strong> The menu is exported from the app's database. Accounts, orders and bookings here live in this browser only:
+    order as the customer, then sign in as the owner or staff and the order is waiting for them. Run the app locally for the real thing — the setup is in the README.
 </div>
 `;
 
@@ -95,7 +95,7 @@ const BANNER_CSS = `
 .preview-banner strong { color: #e9a13b; }
 `;
 
-for (const page of ['index.html', 'admin.html']) {
+for (const page of ['index.html', 'account.html', 'admin.html']) {
     const file = path.join(outDir, page);
     let html = fs.readFileSync(file, 'utf8');
     html = html.replace('<body>', `<body>${BANNER}`).replace('<body class="admin-page">', `<body class="admin-page">${BANNER}`);

@@ -71,3 +71,65 @@ function showConfirmation(container, { title, lines, note }) {
         container.appendChild(paragraph);
     }
 }
+
+
+/* ---- who is signed in ---------------------------------------------------
+   One cached answer per page load, so the header, the checkout and the
+   booking form all ask once. */
+
+let userPromise = null;
+
+function currentUser() {
+    if (!userPromise) {
+        userPromise = api('api/auth/me')
+            .then((result) => (result.ok && result.data && result.data.user) || null)
+            .catch(() => null);
+    }
+    return userPromise;
+}
+
+function forgetCurrentUser() {
+    userPromise = null;
+}
+
+/** Put the signed-in person's first name in the header, where "Sign in" was. */
+async function paintAccountLink() {
+    const link = document.getElementById('account-link');
+    if (!link) return;
+
+    const user = await currentUser();
+    if (!user) {
+        link.textContent = 'Sign in';
+        link.classList.remove('is-signed-in');
+        link.removeAttribute('title');
+        return;
+    }
+
+    link.textContent = user.name.split(' ')[0];
+    link.title = `${user.name} — your account`;
+    link.classList.add('is-signed-in');
+}
+
+/** Fill the name and phone we already know, without overwriting typing. */
+async function prefillContact(form) {
+    if (!form) return;
+    const user = await currentUser();
+    if (!user) return;
+
+    for (const [field, value] of [['name', user.name], ['phone', user.phone]]) {
+        const input = form.elements[field];
+        if (input && !input.value) input.value = value;
+    }
+}
+
+/** After signing in or out, ask again and repaint the header. */
+async function refreshAccountLink() {
+    forgetCurrentUser();
+    await paintAccountLink();
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', paintAccountLink);
+} else {
+    paintAccountLink();
+}

@@ -32,6 +32,24 @@ CREATE TABLE IF NOT EXISTS dishes (
     position    INTEGER NOT NULL DEFAULT 0
 );
 
+CREATE TABLE IF NOT EXISTS users (
+    id            INTEGER PRIMARY KEY,
+    name          TEXT    NOT NULL,
+    phone         TEXT    NOT NULL UNIQUE,
+    role          TEXT    NOT NULL DEFAULT 'customer' CHECK (role IN ('owner', 'staff', 'customer')),
+    password_hash TEXT    NOT NULL,
+    password_salt TEXT    NOT NULL,
+    active        INTEGER NOT NULL DEFAULT 1,
+    created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT    PRIMARY KEY,
+    user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    expires_at TEXT    NOT NULL,
+    created_at TEXT    NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS orders (
     id            INTEGER PRIMARY KEY,
     reference     TEXT    NOT NULL UNIQUE,
@@ -40,6 +58,7 @@ CREATE TABLE IF NOT EXISTS orders (
     note          TEXT    NOT NULL DEFAULT '',
     total_cents   INTEGER NOT NULL CHECK (total_cents >= 0),
     status        TEXT    NOT NULL DEFAULT 'new',
+    user_id       INTEGER REFERENCES users(id) ON DELETE SET NULL,
     created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 
@@ -62,12 +81,16 @@ CREATE TABLE IF NOT EXISTS reservations (
     party_size INTEGER NOT NULL CHECK (party_size BETWEEN 1 AND 20),
     note       TEXT    NOT NULL DEFAULT '',
     status     TEXT    NOT NULL DEFAULT 'booked',
+    user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
     created_at TEXT    NOT NULL DEFAULT (datetime('now'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_dishes_category ON dishes(category_id);
 CREATE INDEX IF NOT EXISTS idx_order_items_order ON order_items(order_id);
 CREATE INDEX IF NOT EXISTS idx_reservations_slot ON reservations(date, time);
+CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
+CREATE INDEX IF NOT EXISTS idx_reservations_user ON reservations(user_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 `;
 
 /* The menu the restaurant starts with. Prices are in piastres. */
@@ -138,6 +161,16 @@ function openDatabase(file) {
     const columns = db.prepare('PRAGMA table_info(dishes)').all().map((column) => column.name);
     if (!columns.includes('image')) {
         db.exec("ALTER TABLE dishes ADD COLUMN image TEXT NOT NULL DEFAULT ''");
+    }
+
+    /* A database made before accounts existed has no owner on its orders or
+       bookings. The tables above are created if missing; these two columns
+       have to be added to a table that already exists. */
+    for (const table of ['orders', 'reservations']) {
+        const names = db.prepare(`PRAGMA table_info(${table})`).all().map((column) => column.name);
+        if (!names.includes('user_id')) {
+            db.exec(`ALTER TABLE ${table} ADD COLUMN user_id INTEGER REFERENCES users(id) ON DELETE SET NULL`);
+        }
     }
 
     return db;

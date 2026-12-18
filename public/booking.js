@@ -10,6 +10,8 @@ const bookingResult = document.getElementById('booking-result');
 const timeSelect = bookingForm.elements.time;
 const dateInput = bookingForm.elements.date;
 
+prefillContact(bookingForm);
+
 /** Every half hour from 12:00 to 22:30, the same range the server enforces. */
 function fillTimeSlots() {
     for (let minutes = 12 * 60; minutes <= 22 * 60 + 30; minutes += 30) {
