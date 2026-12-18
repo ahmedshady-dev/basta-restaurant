@@ -726,6 +726,60 @@ input:focus, select:focus, textarea:focus {
 .footer-inner p { margin: 0; }
 .footer-note { max-width: 48ch; }
 
+/* The signature: one small line that says whose work this is, linking back to
+   the portfolio. Same shape on every project, in this site's own colours. */
+.footer-sign { margin-left: auto; }
+
+.signature {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 4px 0;
+    color: var(--ink-soft);
+    text-decoration: none;
+    opacity: 0.75;
+    transition: opacity 0.18s ease, color 0.18s ease;
+}
+
+.signature:hover,
+.signature:focus-visible {
+    color: var(--accent-strong);
+    opacity: 1;
+}
+
+.signature:focus-visible {
+    outline: 2px solid var(--accent-strong);
+    outline-offset: 3px;
+    border-radius: 4px;
+}
+
+.signature-mark {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border: 1px solid var(--hairline);
+    border-radius: 6px;
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+}
+
+.signature-text {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+}
+
+.signature-role {
+    font-weight: 400;
+    letter-spacing: 0.06em;
+    opacity: 0.72;
+}
+
+.admin-footer { margin-top: 56px; }
+
 /* ---- admin ------------------------------------------------------------- */
 
 .admin-page .section:first-of-type { margin-top: 40px; }
