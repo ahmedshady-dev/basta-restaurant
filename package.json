@@ -1,0 +1,27 @@
+{
+  "name": "basta-restaurant",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A restaurant site with a real back end: menu, orders and table bookings on Node, Express and SQLite.",
+  "main": "server/index.js",
+  "scripts": {
+    "start": "node server/index.js",
+    "seed": "node server/seed.js",
+    "test": "node --test tests/*.test.js",
+    "preview": "node scripts/build-preview.js"
+  },
+  "engines": {
+    "node": ">=18.17"
+  },
+  "keywords": [
+    "express",
+    "sqlite",
+    "restaurant",
+    "node"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "express": "^4.22.3"
+  }
+}
