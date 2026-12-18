@@ -42,7 +42,7 @@ async function showSignedIn(user) {
 
     accountName.textContent = user.name;
     accountRole.textContent = ROLE_LABEL[user.role] || 'Account';
-    accountMeta.textContent = `${user.phone} · signed in`;
+    accountMeta.textContent = [user.email, user.phone].filter(Boolean).join(' · ') + ' · signed in';
 
     if (user.role === 'owner' || user.role === 'staff') {
         roleBanner.hidden = false;
@@ -165,17 +165,17 @@ loginForm.addEventListener('submit', async (event) => {
     setFormError(authError, null);
 
     const form = new FormData(loginForm);
-    const phone = String(form.get('phone') || '').trim();
+    const email = String(form.get('email') || '').trim();
     const password = String(form.get('password') || '');
 
-    if (!phone || !password) {
-        setFormError(authError, 'Type your phone number and password.');
+    if (!email) {
+        setFormError(authError, 'Type your email address.');
         return;
     }
 
     const result = await api('api/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ phone, password })
+        body: JSON.stringify({ email, password })
     });
 
     if (!result.ok) {
@@ -194,11 +194,16 @@ registerForm.addEventListener('submit', async (event) => {
 
     const form = new FormData(registerForm);
     const name = String(form.get('name') || '').trim();
+    const email = String(form.get('email') || '').trim();
     const phone = String(form.get('phone') || '').trim();
     const password = String(form.get('password') || '');
 
     if (name.length < 2) {
         setFormError(authError, 'Please write your name.');
+        return;
+    }
+    if (!email.includes('@')) {
+        setFormError(authError, 'Please write an email address you can sign in with.');
         return;
     }
     if (password.length < 8) {
@@ -208,7 +213,7 @@ registerForm.addEventListener('submit', async (event) => {
 
     const result = await api('api/auth/register', {
         method: 'POST',
-        body: JSON.stringify({ name, phone, password })
+        body: JSON.stringify({ name, email, phone, password })
     });
 
     if (!result.ok) {
@@ -253,11 +258,23 @@ passwordForm.addEventListener('submit', async (event) => {
 /* The demo buttons only exist in the static preview, where there is no server
    to sign in to. They just fill the form. */
 demoBox.addEventListener('click', (event) => {
-    const button = event.target.closest('button[data-demo-phone]');
+    const button = event.target.closest('button[data-demo-email]');
     if (!button) return;
-    loginForm.elements.phone.value = button.dataset.demoPhone;
+    loginForm.elements.email.value = button.dataset.demoEmail;
     loginForm.elements.password.value = button.dataset.demoPassword;
     loginForm.elements.password.focus();
 });
+
+/* In the static preview the owner's own address opens the restaurant side
+   without a password, so the owner can see the orders land. The real server
+   always asks for the password. */
+const ownerEmail = (window.__BASTA_OWNER__ && window.__BASTA_OWNER__.email) || '';
+const ownerHint = document.getElementById('owner-hint');
+
+if (window.__BASTA_PREVIEW__ && ownerEmail) {
+    ownerHint.hidden = false;
+    ownerHint.textContent = `Type ${ownerEmail} with no password and you go straight to the restaurant side.`;
+    loginForm.elements.password.required = false;
+}
 
 start();

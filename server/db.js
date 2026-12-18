@@ -35,7 +35,8 @@ CREATE TABLE IF NOT EXISTS dishes (
 CREATE TABLE IF NOT EXISTS users (
     id            INTEGER PRIMARY KEY,
     name          TEXT    NOT NULL,
-    phone         TEXT    NOT NULL UNIQUE,
+    email         TEXT    NOT NULL UNIQUE,
+    phone         TEXT    UNIQUE,
     role          TEXT    NOT NULL DEFAULT 'customer' CHECK (role IN ('owner', 'staff', 'customer')),
     password_hash TEXT    NOT NULL,
     password_salt TEXT    NOT NULL,
@@ -161,6 +162,37 @@ function openDatabase(file) {
     const columns = db.prepare('PRAGMA table_info(dishes)').all().map((column) => column.name);
     if (!columns.includes('image')) {
         db.exec("ALTER TABLE dishes ADD COLUMN image TEXT NOT NULL DEFAULT ''");
+    }
+
+    /* A database made before email sign-in has users keyed by phone only.
+       SQLite cannot drop NOT NULL in place, so that table is rebuilt once with
+       the new shape and every existing account keeps its id, so its orders and
+       bookings stay attached. The old phone becomes a placeholder address that
+       its owner can replace on the account page. */
+    const userColumns = db.prepare('PRAGMA table_info(users)').all().map((column) => column.name);
+    if (!userColumns.includes('email')) {
+        db.pragma('foreign_keys = OFF');
+        db.exec(`
+            BEGIN;
+            CREATE TABLE users_new (
+                id            INTEGER PRIMARY KEY,
+                name          TEXT    NOT NULL,
+                email         TEXT    NOT NULL UNIQUE,
+                phone         TEXT    UNIQUE,
+                role          TEXT    NOT NULL DEFAULT 'customer' CHECK (role IN ('owner', 'staff', 'customer')),
+                password_hash TEXT    NOT NULL,
+                password_salt TEXT    NOT NULL,
+                active        INTEGER NOT NULL DEFAULT 1,
+                created_at    TEXT    NOT NULL DEFAULT (datetime('now'))
+            );
+            INSERT INTO users_new (id, name, email, phone, role, password_hash, password_salt, active, created_at)
+            SELECT id, name, lower(phone) || '@phone.local', phone, role, password_hash, password_salt, active, created_at
+            FROM users;
+            DROP TABLE users;
+            ALTER TABLE users_new RENAME TO users;
+            COMMIT;
+        `);
+        db.pragma('foreign_keys = ON');
     }
 
     /* A database made before accounts existed has no owner on its orders or

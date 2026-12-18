@@ -28,26 +28,33 @@ npm start
 Then open **http://localhost:3000**.
 
 The first start creates `data/restaurant.db`, makes the tables, fills the menu
-and makes the owner account. The owner's phone and password are printed **once**,
-in the terminal, and never shown again — write them down:
+and makes the owner account. The owner's address is read from
+**`config/owner.json`** — the one place it lives — and its password is printed
+**once**, in the terminal, and never shown again. Write it down:
 
 ```
 Owner account made just now (write this down, it is not shown again):
-phone      01000000001
+email      you@example.com
 password   <twelve random characters>
 ```
 
-Set your own instead with `OWNER_PHONE` and `OWNER_PASSWORD`. Sign in at
-**http://localhost:3000/account.html**, then change the password from the
-account page.
+To use your own address, edit `config/owner.json` before the first start; set
+the password with `OWNER_PASSWORD`. Sign in at
+**http://localhost:3000/account.html** with that email, then change the password
+from the account page. Any account whose address is in `config/owner.json` (or
+in `OWNER_EMAILS`) is the owner, so the address is the thing that decides.
 
 | Variable | Default | What it does |
 | --- | --- | --- |
 | `PORT` | `3000` | Port the server listens on |
-| `OWNER_PHONE` | `01000000001` | Phone the owner signs in with, on first start |
+| `OWNER_CONFIG` | `config/owner.json` | The file holding the owner's name and email (this repo ships with the author's) |
+| `OWNER_EMAILS` | — | More owner addresses, comma-separated, on top of that file |
 | `OWNER_PASSWORD` | generated | Owner's password on first start, printed once |
 | `ADMIN_KEY` | generated | Second door for `/api/admin/*`, see below |
 | `DB_PATH` | `data/restaurant.db` | Where the SQLite file lives |
+
+If `config/owner.json` is missing and no owner exists yet, the first account to
+sign up becomes the owner, so a fresh clone is never locked out.
 
 There is no default admin key. If `ADMIN_KEY` is not set, one is generated on
 first start and kept in `data/admin-key.txt` (mode 600, and `data/` is in
@@ -56,7 +63,7 @@ first start and kept in `data/admin-key.txt` (mode 600, and `data/` is in
 Other commands:
 
 ```bash
-npm test        # 24 API tests, against a temporary database
+npm test        # 27 API tests, against a temporary database
 npm run seed    # wipe the menu, orders and bookings, refill the menu (asks first)
 npm run preview # build a static copy of the interface in preview/
 ```
@@ -73,9 +80,12 @@ npm run preview # build a static copy of the interface in preview/
 - **Book a table.** Pick a date, a half-hour slot and how many people. The
   server refuses a slot that is already full and gives you a code like
   `TB-7Q3EN`.
-- **Sign in.** `/account.html` signs a customer in or makes them an account, and
+- **Sign in.** People sign in with an **email** and a password; a phone number
+  is an optional contact detail on the account, not the key. `/account.html`
+  signs a customer in or makes them an account, and
   shows their own orders and bookings. Anyone who signs up from that form is a
-  customer; staff and owner accounts are made by the owner.
+  customer; staff and owner accounts are made by the owner, and an address in
+  `config/owner.json` or `OWNER_EMAILS` is always the owner.
 - **Order as a customer.** The order is saved against the account, so it appears
   in "your orders" and in the restaurant's queue at the same time.
 - **The restaurant side.** `/admin.html` lists every order and booking and lets
@@ -93,7 +103,7 @@ npm run preview # build a static copy of the interface in preview/
 | `POST` | `/api/reservations` | Book a table |
 | `GET` | `/api/reservations/:reference` | Look a booking up by its code |
 | `POST` | `/api/auth/register` | Make a customer account and sign in |
-| `POST` | `/api/auth/login` | Sign in with phone and password |
+| `POST` | `/api/auth/login` | Sign in with email and password |
 | `POST` | `/api/auth/logout` | End the session |
 | `GET` | `/api/auth/me` | Who is signed in, or `null` |
 | `POST` | `/api/auth/password` | Change your own password |
@@ -130,6 +140,9 @@ How it works, in three lines:
 - **Sessions** are a random 32-byte token in an `HttpOnly`, `SameSite=Lax`
   cookie. The database keeps only its SHA-256, so a copy of the database is not
   a set of live logins.
+- **The owner is an address.** `config/owner.json` holds it; `OWNER_EMAILS` adds
+  more. An account with one of those addresses is the owner, even if its row in
+  the database says otherwise, so nobody can be locked out by a stray update.
 - **The admin key** still works and counts as the owner, for the restaurant's
   own machines. It is optional and has no default: without `ADMIN_KEY` the
   server generates one and keeps it in `data/admin-key.txt`.
@@ -255,7 +268,8 @@ If you swap a photo, update this table too: the licence has to travel with the p
 
 ## What it does not do
 
-- No customer accounts: an order is found by its code, not by signing in.
+- No email verification: an address is taken at face value, so nobody proves
+  they own it, and there is no "forgot my password" mail.
 - The admin key is one shared secret, not a user system. Fine for a demo, not
   for a real restaurant.
 - No payments. The order is a request; payment happens at the table.

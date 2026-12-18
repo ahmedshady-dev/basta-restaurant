@@ -6,9 +6,10 @@
  *   PORT=8080 npm start            -> another port
  *   ADMIN_KEY=secret npm start     -> the key the admin page needs
  *   DB_PATH=/tmp/test.db npm start -> another database file
+ *   OWNER_EMAILS=a@x.com npm start -> more owner addresses, on top of config/owner.json
  *
- * On first start it creates the database, its tables and the menu, so there is
- * nothing to set up by hand. */
+ * On first start it creates the database, its tables, the menu and the owner
+ * account, so there is nothing to set up by hand. */
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -41,22 +42,41 @@ function resolveAdminKey() {
     return { key, from: 'generated, saved in data/admin-key.txt' };
 }
 
+/* Who owns the restaurant. The address lives in one place, config/owner.json,
+   and OWNER_EMAILS can add more without touching the file. Any account with
+   one of these addresses is the owner; there is no other way to be one. */
+function readOwnerConfig() {
+    const file = process.env.OWNER_CONFIG || path.join(root, 'config', 'owner.json');
+    try {
+        const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+        return { name: parsed.name || 'Restaurant owner', email: auth.normaliseEmail(parsed.email) };
+    } catch (error) {
+        return { name: 'Restaurant owner', email: '' };
+    }
+}
+
 const db = openDatabase(dbPath);
 const seeded = seed(db);
 const adminKey = resolveAdminKey();
 
-/* The restaurant needs an owner before anyone can sign in. It is made once,
-   from OWNER_PHONE and OWNER_PASSWORD, or with a generated password that is
-   printed here and nowhere else. */
+const ownerConfig = readOwnerConfig();
+const ownerEmails = auth.ownerEmails([
+    ownerConfig.email,
+    ...auth.ownerEmails(process.env.OWNER_EMAILS)
+]);
+
+/* The restaurant needs an owner before anyone can sign in. The account is made
+   once, for the address in config/owner.json, with OWNER_PASSWORD or a
+   generated password that is printed here and nowhere else. */
 let ownerCreated = null;
-if (!db.prepare("SELECT id FROM users WHERE role = 'owner' LIMIT 1").get()) {
-    const phone = process.env.OWNER_PHONE || '01000000001';
+if (!db.prepare("SELECT id FROM users WHERE role = 'owner' LIMIT 1").get() && ownerEmails.length > 0) {
+    const email = ownerEmails[0];
     const password = process.env.OWNER_PASSWORD || crypto.randomBytes(6).toString('hex');
-    auth.ensureOwner(db, { phone, password });
-    ownerCreated = { phone, password };
+    auth.ensureOwner(db, { email, password, name: ownerConfig.name });
+    ownerCreated = { email, password };
 }
 
-const app = createApp({ db, adminKey, publicDir: path.join(root, 'public') });
+const app = createApp({ db, adminKey, publicDir: path.join(root, 'public'), ownerEmails });
 
 const server = app.listen(port, () => {
     console.log('');
@@ -69,9 +89,14 @@ const server = app.listen(port, () => {
     if (ownerCreated) {
         console.log('');
         console.log('  Owner account made just now (write this down, it is not shown again):');
-        console.log(`  phone      ${ownerCreated.phone}`);
+        console.log(`  email      ${ownerCreated.email}`);
         console.log(`  password   ${ownerCreated.password}`);
         console.log('  Change it on the account page once you are in.');
+    }
+    if (ownerEmails.length === 0) {
+        console.log('');
+        console.log('  No owner address set. Put yours in config/owner.json, or the first');
+        console.log('  account to sign up becomes the owner.');
     }
     console.log('');
 });

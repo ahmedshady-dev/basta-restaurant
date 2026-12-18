@@ -37,7 +37,7 @@
                 <h2 class="auth-title">Sign in</h2>
                 <label class="field">
                     <span>Phone</span>
-                    <input name="phone" type="tel" autocomplete="username" required placeholder="01xxxxxxxxx">
+                    <input name="email" type="email" autocomplete="username" required placeholder="you@example.com">
                 </label>
                 <label class="field">
                     <span>Password</span>
@@ -63,8 +63,8 @@
             <h3 class="demo-title">Demo accounts in this preview</h3>
             <p>No server here, so these are made up. Tap one to fill the form.</p>
             <div class="demo-buttons">
-                <button class="button" type="button" data-demo-phone="01000000001" data-demo-password="owner12345">Owner</button>
-                <button class="button" type="button" data-demo-phone="01000000002" data-demo-password="staff12345">Staff</button>
+                <button class="button" type="button" data-demo-email="owner@basta.demo" data-demo-password="owner12345">Owner</button>
+                <button class="button" type="button" data-demo-email="staff@basta.demo" data-demo-password="staff12345">Staff</button>
             </div>
         </div>
     </section>
@@ -112,8 +112,10 @@
                 <input name="name" required placeholder="Hassan the waiter">
             </label>
             <label class="field">
-                <span>Phone (their sign-in)</span>
-                <input name="phone" type="tel" required placeholder="01xxxxxxxxx">
+                <span>Email (their sign-in)</span>
+                <input name="email" type="email" required placeholder="them@example.com">
+                <span>Phone (optional)</span>
+                <input name="phone" type="tel" placeholder="01xxxxxxxxx">
             </label>
             <label class="field">
                 <span>Temporary password</span>

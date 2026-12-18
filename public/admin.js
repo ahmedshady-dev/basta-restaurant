@@ -174,7 +174,7 @@ function renderOrders(orders) {
             cell(order.phone, 'mono'),
             cell(dishes, 'muted'),
             cell(formatEGP(order.totalCents), 'mono'),
-            cell(order.userId ? 'account' : 'guest', 'account-tag'),
+            cell(order.accountEmail || (order.userId ? 'account' : 'guest'), 'account-tag'),
             statusCell(['new', 'preparing', 'done', 'cancelled'], order.status, async (status) => {
                 const result = await adminApi(`api/admin/orders/${order.id}`, {
                     method: 'PATCH',
@@ -275,7 +275,8 @@ function renderPeople(users) {
 
         row.append(
             cell(user.name),
-            cell(user.phone, 'mono'),
+            cell(user.email, 'mono'),
+            cell(user.phone || '—', 'mono'),
             cell(user.role, 'role-tag'),
             cell(String(user.orderCount), 'mono'),
             cell(formatEGP(user.spendCents), 'mono'),
@@ -287,7 +288,7 @@ function renderPeople(users) {
 
     peopleTable.innerHTML = '';
     peopleTable.appendChild(
-        buildTable(['Name', 'Phone', 'Role', 'Orders', 'Spent', 'Account', ''], rows)
+        buildTable(['Name', 'Email', 'Phone', 'Role', 'Orders', 'Spent', 'Account', ''], rows)
     );
 }
 
@@ -301,7 +302,7 @@ function open(user) {
     whoName.textContent = user ? user.name : 'Admin key';
     whoRole.textContent = user ? (user.role === 'owner' ? 'Owner' : 'Staff') : 'Owner (admin key)';
     whoMeta.textContent = user
-        ? `${user.phone} · ${user.role === 'owner' ? 'everything, including the people list' : 'the order and booking queues'}`
+        ? `${user.email} · ${user.role === 'owner' ? 'everything, including the people list' : 'the order and booking queues'}`
         : 'signed in with the admin key';
 
     refreshAccountLink();
@@ -329,7 +330,7 @@ signinForm.addEventListener('submit', async (event) => {
     const result = await api('api/auth/login', {
         method: 'POST',
         body: JSON.stringify({
-            phone: String(form.get('phone') || '').trim(),
+            email: String(form.get('email') || '').trim(),
             password: String(form.get('password') || '')
         })
     });
@@ -376,6 +377,7 @@ staffForm.addEventListener('submit', async (event) => {
         method: 'POST',
         body: JSON.stringify({
             name: String(form.get('name') || '').trim(),
+            email: String(form.get('email') || '').trim(),
             phone: String(form.get('phone') || '').trim(),
             password: String(form.get('password') || '')
         })
@@ -387,7 +389,7 @@ staffForm.addEventListener('submit', async (event) => {
     }
 
     staffOk.hidden = false;
-    staffOk.textContent = `Staff account made: ${result.data.user.name}, signs in with ${result.data.user.phone}. Give them the password you typed.`;
+    staffOk.textContent = `Staff account made: ${result.data.user.name}, signs in with ${result.data.user.email}. Give them the password you typed.`;
     staffForm.reset();
     loadPeople();
 });
@@ -396,9 +398,9 @@ document.getElementById('refresh-orders').addEventListener('click', loadOrders);
 document.getElementById('refresh-reservations').addEventListener('click', loadReservations);
 
 demoBox.addEventListener('click', (event) => {
-    const button = event.target.closest('button[data-demo-phone]');
+    const button = event.target.closest('button[data-demo-email]');
     if (!button) return;
-    signinForm.elements.phone.value = button.dataset.demoPhone;
+    signinForm.elements.email.value = button.dataset.demoEmail;
     signinForm.elements.password.value = button.dataset.demoPassword;
     signinForm.elements.password.focus();
 });

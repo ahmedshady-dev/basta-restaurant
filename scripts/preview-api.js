@@ -17,12 +17,19 @@
 
     var realFetch = window.fetch.bind(window);
     var menu = null;
-    var STORE_KEY = 'basta-preview-v2';
+    var STORE_KEY = 'basta-preview-v3';
+
+    /* The owner's address, put here by build-preview.js from config/owner.json.
+       Signing in with it opens the restaurant side without a password, because
+       this preview has no server to check one. The real app asks for it. */
+    var OWNER = (window.__BASTA_OWNER__ && window.__BASTA_OWNER__.email)
+        ? String(window.__BASTA_OWNER__.email).trim().toLowerCase()
+        : '';
 
     var DEMO_USERS = [
-        { id: 1, name: 'Mahmoud (owner)', phone: '01000000001', password: 'owner12345', role: 'owner', active: true },
-        { id: 2, name: 'Hassan (staff)', phone: '01000000002', password: 'staff12345', role: 'staff', active: true },
-        { id: 3, name: 'Nour (customer)', phone: '01000000003', password: 'customer12345', role: 'customer', active: true }
+        { id: 1, name: 'Mahmoud (owner)', email: 'owner@basta.demo', phone: '01000000001', password: 'owner12345', role: 'owner', active: true },
+        { id: 2, name: 'Hassan (staff)', email: 'staff@basta.demo', phone: '01000000002', password: 'staff12345', role: 'staff', active: true },
+        { id: 3, name: 'Nour (customer)', email: 'customer@basta.demo', phone: '01000000003', password: 'customer12345', role: 'customer', active: true }
     ];
 
     var state = {
@@ -103,11 +110,20 @@
 
     /* ---- who is asking ------------------------------------------------- */
 
-    function byPhone(phone) {
+    function byEmail(email) {
+        var wanted = String(email || '').trim().toLowerCase();
+        if (!wanted) return null;
         for (var i = 0; i < state.users.length; i += 1) {
-            if (state.users[i].phone === phone) return state.users[i];
+            if (String(state.users[i].email || '').toLowerCase() === wanted) return state.users[i];
         }
         return null;
+    }
+
+    function hasOwner() {
+        for (var i = 0; i < state.users.length; i += 1) {
+            if (state.users[i].role === 'owner') return true;
+        }
+        return false;
     }
 
     function byId(id) {
@@ -123,7 +139,9 @@
     }
 
     function publicUser(user) {
-        return user ? { id: user.id, name: user.name, phone: user.phone, role: user.role } : null;
+        return user
+            ? { id: user.id, name: user.name, email: user.email, phone: user.phone || '', role: user.role }
+            : null;
     }
 
     function isStaff(user) {
@@ -163,25 +181,31 @@
         }
 
         if (path.endsWith('/api/auth/register') && method === 'POST') {
+            var newEmail = String(body.email || '').trim().toLowerCase();
+            var newPhone = String(body.phone || '').trim();
             if (!body.name || String(body.name).trim().length < 2) {
                 return fail(400, 'invalid_name', 'Please give a name of at least two letters.');
             }
-            if (!body.phone || !/^\+?[0-9][0-9 -]{7,18}$/.test(String(body.phone).trim())) {
-                return fail(400, 'invalid_phone', 'Please give a phone number we can call.');
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(newEmail)) {
+                return fail(400, 'invalid_email', 'Please give an email address we can reach you at.');
+            }
+            if (newPhone && !/^\+?[0-9][0-9 -]{7,18}$/.test(newPhone)) {
+                return fail(400, 'invalid_phone', 'That phone number does not look right.');
             }
             if (!body.password || String(body.password).length < 8) {
                 return fail(400, 'weak_password', 'Use at least 8 characters for the password.');
             }
-            if (byPhone(String(body.phone).trim())) {
-                return fail(409, 'phone_taken', 'That phone number already has an account. Sign in instead.');
+            if (byEmail(newEmail)) {
+                return fail(409, 'email_taken', 'That email already has an account. Sign in instead.');
             }
 
             var created = {
                 id: state.nextUserId++,
                 name: String(body.name).trim(),
-                phone: String(body.phone).trim(),
+                email: newEmail,
+                phone: newPhone,
                 password: String(body.password),
-                role: 'customer',
+                role: (OWNER && newEmail === OWNER) || !hasOwner() ? 'owner' : 'customer',
                 active: true
             };
             state.users.push(created);
@@ -191,9 +215,30 @@
         }
 
         if (path.endsWith('/api/auth/login') && method === 'POST') {
-            var found = byPhone(String(body.phone || '').trim());
-            if (!found || found.password !== body.password) {
-                return fail(401, 'bad_credentials', 'That phone number and password do not match.');
+            var wantedEmail = String(body.email || '').trim().toLowerCase();
+            var found = byEmail(wantedEmail);
+
+            /* The owner's own address opens the restaurant side in the preview:
+               there is no server here to hold a password for it. */
+            if (!found && OWNER && wantedEmail === OWNER) {
+                found = {
+                    id: state.nextUserId++,
+                    name: (window.__BASTA_OWNER__ && window.__BASTA_OWNER__.name) || 'Owner',
+                    email: OWNER,
+                    phone: '',
+                    password: '',
+                    role: 'owner',
+                    active: true
+                };
+                state.users.push(found);
+                remember();
+            }
+
+            var passwordOk = found && (found.password === body.password
+                || (OWNER && wantedEmail === OWNER && !String(body.password || '')));
+
+            if (!found || !passwordOk) {
+                return fail(401, 'bad_credentials', 'That email and password do not match.');
             }
             if (!found.active) {
                 return fail(403, 'account_disabled', 'That account has been switched off. Ask the restaurant.');
@@ -274,7 +319,8 @@
                     note: body.note || '',
                     totalCents: total,
                     userId: signedIn ? signedIn.id : null,
-                    account: signedIn ? signedIn.phone : null,
+                    account: signedIn ? signedIn.email : null,
+                    accountEmail: signedIn ? signedIn.email : null,
                     createdAt: now(),
                     items: items
                 };
@@ -382,7 +428,8 @@
                     return {
                         id: user.id,
                         name: user.name,
-                        phone: user.phone,
+                        email: user.email,
+                        phone: user.phone || '',
                         role: user.role,
                         active: user.active,
                         createdAt: user.createdAt || '',
@@ -404,8 +451,12 @@
             if (!body.name || String(body.name).trim().length < 2) {
                 return fail(400, 'invalid_name', 'Please give the staff member a name.');
             }
-            if (byPhone(String(body.phone || '').trim())) {
-                return fail(409, 'phone_taken', 'That phone number already has an account.');
+            var staffEmail = String(body.email || '').trim().toLowerCase();
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(staffEmail)) {
+                return fail(400, 'invalid_email', 'Give the staff member an email address to sign in with.');
+            }
+            if (byEmail(staffEmail)) {
+                return fail(409, 'email_taken', 'That email already has an account.');
             }
             if (!body.password || String(body.password).length < 8) {
                 return fail(400, 'weak_password', 'Use at least 8 characters for the password.');
@@ -414,7 +465,8 @@
             var staff = {
                 id: state.nextUserId++,
                 name: String(body.name).trim(),
-                phone: String(body.phone).trim(),
+                email: staffEmail,
+                phone: String(body.phone || '').trim(),
                 password: String(body.password),
                 role: 'staff',
                 active: true

@@ -34,6 +34,10 @@ function text(value, maxLength) {
     return value.replace(/\s+/g, ' ').trim().slice(0, maxLength);
 }
 
+function isEmail(value) {
+    return auth.isEmail(value);
+}
+
 function isPhone(value) {
     return typeof value === 'string' && /^\+?[0-9][0-9 -]{7,18}$/.test(value.trim());
 }
@@ -77,7 +81,20 @@ function newReference(db, table, prefix) {
 
 /* ---- the app ------------------------------------------------------------ */
 
-function createApp({ db, adminKey, publicDir }) {
+function createApp({ db, adminKey, publicDir, ownerEmails = [] }) {
+    /* The owner's addresses, from OWNER_EMAILS and config/owner.json. An
+       account with one of these addresses is the owner; nothing else is. */
+    const owners = auth.ownerEmails(ownerEmails);
+
+    function settleRole(user) {
+        if (!user) return user;
+        if (owners.includes(auth.normaliseEmail(user.email)) && user.role !== 'owner') {
+            db.prepare("UPDATE users SET role = 'owner' WHERE id = ?").run(user.id);
+            return { ...user, role: 'owner' };
+        }
+        return user;
+    }
+
     const app = express();
     app.disable('x-powered-by');
     app.use(express.json({ limit: '64kb' }));
@@ -212,7 +229,7 @@ function createApp({ db, adminKey, publicDir }) {
                 id: created.id,
                 reference: created.reference,
                 status: 'new',
-                account: req.user ? req.user.phone : null,
+                account: req.user ? req.user.email : null,
                 customerName: name,
                 phone,
                 note,
@@ -225,13 +242,17 @@ function createApp({ db, adminKey, publicDir }) {
     const orderStatement = db.prepare('SELECT * FROM orders WHERE reference = ?');
     const orderItemsStatement = db.prepare('SELECT dish_id AS dishId, name, unit_price_cents AS unitPriceCents, quantity FROM order_items WHERE order_id = ?');
 
+    const accountEmailStatement = db.prepare('SELECT email FROM users WHERE id = ?');
+
     function readOrder(row) {
+        const account = row.user_id ? accountEmailStatement.get(row.user_id) : null;
         return {
             id: row.id,
             reference: row.reference,
             status: row.status,
             customerName: row.customer_name,
             phone: row.phone,
+            accountEmail: account ? account.email : null,
             note: row.note,
             totalCents: row.total_cents,
             userId: row.user_id,
@@ -343,7 +364,9 @@ function createApp({ db, adminKey, publicDir }) {
     /* -- accounts -------------------------------------------------------- */
 
     function publicUser(user) {
-        return user ? { id: user.id, name: user.name, phone: user.phone, role: user.role } : null;
+        return user
+            ? { id: user.id, name: user.name, email: user.email, phone: user.phone || '', role: user.role }
+            : null;
     }
 
     function startSession(res, userId) {
@@ -358,42 +381,52 @@ function createApp({ db, adminKey, publicDir }) {
     app.post('/api/auth/register', (req, res) => {
         const body = req.body || {};
         const name = text(body.name, 60);
+        const email = auth.normaliseEmail(body.email);
         const phone = text(body.phone, 20);
         const password = typeof body.password === 'string' ? body.password : '';
 
         if (name.length < 2) {
             return fail(res, 400, 'invalid_name', 'Please give a name of at least two letters.');
         }
-        if (!isPhone(phone)) {
-            return fail(res, 400, 'invalid_phone', 'Please give a phone number we can call.');
+        if (!isEmail(email)) {
+            return fail(res, 400, 'invalid_email', 'Please give an email address we can reach you at.');
+        }
+        if (phone && !isPhone(phone)) {
+            return fail(res, 400, 'invalid_phone', 'That phone number does not look right. Leave it empty if you would rather not give one.');
         }
         if (password.length < 8) {
             return fail(res, 400, 'weak_password', 'Use at least 8 characters for the password.');
         }
-        if (auth.findByPhone(db, phone)) {
-            return fail(res, 409, 'phone_taken', 'That phone number already has an account. Sign in instead.');
+        if (auth.findByEmail(db, email)) {
+            return fail(res, 409, 'email_taken', 'That email already has an account. Sign in instead.');
         }
 
-        /* Anyone who signs up here is a customer. Staff and owners are made by
-           the owner, never by whoever fills in a public form. */
-        const id = auth.createUser(db, { name, phone, password, role: 'customer' });
+        /* Anyone who signs up here is a customer, unless the address is the
+           owner's or there is no owner yet (a fresh install with nobody to
+           hand the keys to: the first account becomes the owner). Staff are
+           made by the owner, never by whoever fills in a public form. */
+        const ownerExists = db.prepare("SELECT 1 AS yes FROM users WHERE role = 'owner' LIMIT 1").get();
+        const role = owners.includes(email) || !ownerExists ? 'owner' : 'customer';
+
+        const id = auth.createUser(db, { name, email, phone: phone || null, password, role });
         startSession(res, id);
-        res.status(201).json({ user: { id, name, phone, role: 'customer' } });
+        res.status(201).json({ user: publicUser(auth.findByEmail(db, email)) });
     });
 
     app.post('/api/auth/login', (req, res) => {
         const body = req.body || {};
-        const phone = text(body.phone, 20);
+        const email = auth.normaliseEmail(body.email);
         const password = typeof body.password === 'string' ? body.password : '';
-        const user = auth.findByPhone(db, phone);
+        const found = auth.findByEmail(db, email);
 
-        if (!user || !auth.verifyPassword(password, user.password_hash, user.password_salt)) {
-            return fail(res, 401, 'bad_credentials', 'That phone number and password do not match.');
+        if (!found || !auth.verifyPassword(password, found.password_hash, found.password_salt)) {
+            return fail(res, 401, 'bad_credentials', 'That email and password do not match.');
         }
-        if (user.active !== 1) {
+        if (found.active !== 1) {
             return fail(res, 403, 'account_disabled', 'That account has been switched off. Ask the restaurant.');
         }
 
+        const user = settleRole(found);
         startSession(res, user.id);
         res.json({ user: publicUser(user) });
     });
@@ -532,7 +565,7 @@ function createApp({ db, adminKey, publicDir }) {
 
     app.get('/api/admin/users', requireOwner, (req, res) => {
         const rows = db.prepare(`
-            SELECT u.id, u.name, u.phone, u.role, u.active, u.created_at AS createdAt,
+            SELECT u.id, u.name, u.email, u.phone, u.role, u.active, u.created_at AS createdAt,
                    (SELECT COUNT(*) FROM orders o WHERE o.user_id = u.id) AS orderCount,
                    (SELECT COALESCE(SUM(o.total_cents), 0) FROM orders o
                      WHERE o.user_id = u.id AND o.status != 'cancelled') AS spendCents
@@ -544,7 +577,8 @@ function createApp({ db, adminKey, publicDir }) {
             users: rows.map((row) => ({
                 id: row.id,
                 name: row.name,
-                phone: row.phone,
+                email: row.email,
+                phone: row.phone || '',
                 role: row.role,
                 active: row.active === 1,
                 createdAt: row.createdAt,
@@ -557,24 +591,28 @@ function createApp({ db, adminKey, publicDir }) {
     app.post('/api/admin/staff', requireOwner, (req, res) => {
         const body = req.body || {};
         const name = text(body.name, 60);
+        const email = auth.normaliseEmail(body.email);
         const phone = text(body.phone, 20);
         const password = typeof body.password === 'string' ? body.password : '';
 
         if (name.length < 2) {
             return fail(res, 400, 'invalid_name', 'Please give the staff member a name.');
         }
-        if (!isPhone(phone)) {
-            return fail(res, 400, 'invalid_phone', 'Please give a phone number they can sign in with.');
+        if (!isEmail(email)) {
+            return fail(res, 400, 'invalid_email', 'Give the staff member an email address to sign in with.');
+        }
+        if (phone && !isPhone(phone)) {
+            return fail(res, 400, 'invalid_phone', 'That phone number does not look right.');
         }
         if (password.length < 8) {
             return fail(res, 400, 'weak_password', 'Use at least 8 characters for the password.');
         }
-        if (auth.findByPhone(db, phone)) {
-            return fail(res, 409, 'phone_taken', 'That phone number already has an account.');
+        if (auth.findByEmail(db, email)) {
+            return fail(res, 409, 'email_taken', 'That email already has an account.');
         }
 
-        const id = auth.createUser(db, { name, phone, password, role: 'staff' });
-        res.status(201).json({ user: { id, name, phone, role: 'staff' } });
+        const id = auth.createUser(db, { name, email, phone: phone || null, password, role: 'staff' });
+        res.status(201).json({ user: { id, name, email, phone: phone || '', role: 'staff' } });
     });
 
     app.patch('/api/admin/users/:id', requireOwner, (req, res) => {

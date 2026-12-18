@@ -118,7 +118,7 @@ async function prefillContact(form) {
 
     for (const [field, value] of [['name', user.name], ['phone', user.phone]]) {
         const input = form.elements[field];
-        if (input && !input.value) input.value = value;
+        if (input && !input.value && value) input.value = value;
     }
 }
 

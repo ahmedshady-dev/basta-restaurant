@@ -275,6 +275,16 @@ img { max-width: 100%; height: auto; }
     text-transform: uppercase;
 }
 
+/* "Phone optional" on a signup form: the word is a hint, not part of the label */
+.field > span .optional {
+    margin-left: 6px;
+    color: var(--ink-soft);
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    opacity: 0.7;
+    text-transform: none;
+}
+
 input, select, textarea {
     width: 100%;
     min-height: 44px;

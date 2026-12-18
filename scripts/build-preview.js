@@ -61,10 +61,28 @@ fs.copyFileSync(path.join(__dirname, 'preview-api.js'), path.join(outDir, 'previ
 
 /* ---- tell the visitor what they are looking at ------------------------- */
 
+/* The owner's address comes from config/owner.json, the one place it lives,
+   and is handed to the page so the preview can recognise it. It is only ever
+   written into preview/, which is not in the repository. */
+const owner = (() => {
+    try {
+        const parsed = JSON.parse(fs.readFileSync(path.join(root, 'config', 'owner.json'), 'utf8'));
+        return { email: String(parsed.email || '').trim().toLowerCase(), name: parsed.name || 'Owner' };
+    } catch (error) {
+        return { email: '', name: 'Owner' };
+    }
+})();
+
+const OWNER_SCRIPT = owner.email
+    ? `<script>window.__BASTA_OWNER__ = ${JSON.stringify(owner)};</script>\n`
+    : '';
+
 const BANNER = `
 <div class="preview-banner" role="note">
     <strong>Static preview.</strong> The menu is exported from the app's database. Accounts, orders and bookings here live in this browser only:
-    order as the customer, then sign in as the owner or staff and the order is waiting for them. Run the app locally for the real thing — the setup is in the README.
+    order as the customer, then sign in as the owner or staff and the order is waiting for them.
+    The owner's own address opens the restaurant side without a password here; the real app asks for one.
+    Run the app locally for the real thing — the setup is in the README.
 </div>
 `;
 
@@ -98,8 +116,11 @@ const BANNER_CSS = `
 for (const page of ['index.html', 'account.html', 'admin.html']) {
     const file = path.join(outDir, page);
     let html = fs.readFileSync(file, 'utf8');
-    html = html.replace('<body>', `<body>${BANNER}`).replace('<body class="admin-page">', `<body class="admin-page">${BANNER}`);
-    html = html.replace('<script src="shared.js"></script>', '<script src="preview-api.js"></script>\n<script src="shared.js"></script>');
+    html = html
+        .replace('<body>', `<body>${BANNER}`)
+        .replace('<body class="admin-page">', `<body class="admin-page">${BANNER}`)
+        .replace('<body class="account-page">', `<body class="account-page">${BANNER}`);
+    html = html.replace('<script src="shared.js"></script>', `${OWNER_SCRIPT}<script src="preview-api.js"></script>\n<script src="shared.js"></script>`);
     fs.writeFileSync(file, withHashes(html, outDir));
 }
 
