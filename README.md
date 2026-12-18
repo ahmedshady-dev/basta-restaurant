@@ -44,7 +44,7 @@ ADMIN_KEY=something-long npm start
 Other commands:
 
 ```bash
-npm test        # 13 API tests, against a temporary database
+npm test        # 14 API tests, against a temporary database
 npm run seed    # wipe the menu, orders and bookings, refill the menu (asks first)
 npm run preview # build a static copy of the interface in preview/
 ```
@@ -166,6 +166,37 @@ Cloudflare (with D1 instead of SQLite), and each needs an account first. One
 thing to watch: on hosts with an ephemeral filesystem, a SQLite file is lost when
 the service restarts or redeploys, so the orders would disappear. Hosts with a
 persistent volume, or a managed database, keep them.
+
+## Photographs
+
+The food photographs come from [Wikimedia Commons](https://commons.wikimedia.org). They are
+downloaded into `public/images/`, cropped to 4:3 and resized to 720x540 (the hero to
+1600x900) so the page stays quick, and they are not hotlinked. Every one is under a free
+licence that allows reuse with attribution; the credits are below and in `credits.json`.
+
+| File | Dish | Photographer | Licence | Source |
+| --- | --- | --- | --- | --- |
+| `public/images/hero.jpg` | Hero photograph | Abdulsalam Al Dabbagh | CC BY-SA 4.0 | [Commons](https://commons.wikimedia.org/wiki/File:Iraqi_Mixed_Grill_Platter_with_Traditional_Accompaniments.jpg) |
+| `public/images/tameya.jpg` | Ta'meya | Bahnfrend | CC BY-SA 4.0 | [Commons](https://commons.wikimedia.org/wiki/File:4pcs_Falafel,_Petra_Restaurant,_2026_(01).jpg) |
+| `public/images/baba-ghanoush.jpg` | Baba ghanoush | MartinSamarov | CC BY 4.0 | [Commons](https://commons.wikimedia.org/wiki/File:%D0%88%D0%BE%D1%80%D0%B4%D0%B0%D0%BD%D1%81%D0%BA%D0%B8_%D0%9C%D1%83%D1%82%D0%B0%D0%B1%D0%B0%D0%BB_(01).jpg) |
+| `public/images/lentil-soup.jpg` | Lentil soup | Whoisjohngalt | CC BY-SA 4.0 | [Commons](https://commons.wikimedia.org/wiki/File:Bowl_of_lentil_soup_with_green_and_red_lentils.jpg) |
+| `public/images/sambousek.jpg` | Cheese sambousek | Obada jazmawi | CC BY-SA 4.0 | [Commons](https://commons.wikimedia.org/wiki/File:Uncooked_fatayer_on_a_platter.jpg) |
+| `public/images/hawawshi.jpg` | Hawawshi | DaliaElshafie8 | CC BY 4.0 | [Commons](https://commons.wikimedia.org/wiki/File:20220426_150438_Original.jpg) |
+| `public/images/kofta.jpg` | Kofta | Turnopoems | CC BY-SA 4.0 | [Commons](https://commons.wikimedia.org/wiki/File:Koftet-el-hati.jpg) |
+| `public/images/grilled-chicken.jpg` | Half grilled chicken | OneTrueKingLives | CC0 | [Commons](https://commons.wikimedia.org/wiki/File:Charcoal_Chicken.jpg) |
+| `public/images/mixed-grill.jpg` | Mixed grill | Abdulsalam Al Dabbagh | CC BY-SA 4.0 | [Commons](https://commons.wikimedia.org/wiki/File:Iraqi_Mixed_Grill_Platter_with_Traditional_Accompaniments.jpg) |
+| `public/images/koshary.jpg` | Koshary | Dina Said | CC BY-SA 4.0 | [Commons](https://commons.wikimedia.org/wiki/File:Egyptian_food_Koshary.jpg) |
+| `public/images/fattah.jpg` | Fattah | روتانا | CC BY 4.0 | [Commons](https://commons.wikimedia.org/wiki/File:Hummus_Fatteh_with_Meat.jpg) |
+| `public/images/bamia.jpg` | Bamia | Linason Blessing | CC BY-SA 4.0 | [Commons](https://commons.wikimedia.org/wiki/File:Okra_soup_with_stew.jpg) |
+| `public/images/om-ali.jpg` | Om Ali | Reem Al-Kashif | CC BY-SA 4.0 | [Commons](https://commons.wikimedia.org/wiki/File:Om_Ali_Dessert.jpg) |
+| `public/images/basbousa.jpg` | Basbousa | Biser Todorov | CC BY-SA 4.0 | [Commons](https://commons.wikimedia.org/wiki/File:Revane.jpg) |
+| `public/images/rice-pudding.jpg` | Rice pudding | stu_spivack | CC BY-SA 2.0 | [Commons](https://commons.wikimedia.org/wiki/File:Rice_pudding_bowl.jpg) |
+| `public/images/karkade.jpg` | Karkade | claralieu | CC BY 2.0 | [Commons](https://commons.wikimedia.org/wiki/File:A_glass_of_hibiscus_tea_01.jpg) |
+| `public/images/mint-tea.jpg` | Fresh mint tea | Сок Сыр Чай | CC0 | [Commons](https://commons.wikimedia.org/wiki/File:Mint-tea.jpg) |
+| `public/images/turkish-coffee.jpg` | Turkish coffee | Leeturtle | CC BY-SA 4.0 | [Commons](https://commons.wikimedia.org/wiki/File:A_cup_of_Turkish_coffee.jpg) |
+| `public/images/sugarcane-juice.jpg` | Sugarcane juice | Fgnievinski | CC BY-SA 4.0 | [Commons](https://commons.wikimedia.org/wiki/File:Glass_of_sugarcane_juice.jpg) |
+
+If you swap a photo, update this table too: the licence has to travel with the picture.
 
 ## What it does not do
 

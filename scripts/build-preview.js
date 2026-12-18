@@ -25,7 +25,7 @@ seed(db);
 
 const rows = db.prepare(`
     SELECT c.id AS categoryId, c.name AS categoryName, c.slug AS categorySlug,
-           d.id, d.name, d.description, d.price_cents AS priceCents, d.vegetarian
+           d.id, d.name, d.description, d.price_cents AS priceCents, d.vegetarian, d.image
     FROM categories c
     JOIN dishes d ON d.category_id = c.id
     WHERE d.available = 1
@@ -46,7 +46,8 @@ for (const row of rows) {
         name: row.name,
         description: row.description,
         priceCents: row.priceCents,
-        vegetarian: row.vegetarian === 1
+        vegetarian: row.vegetarian === 1,
+        imageUrl: row.image ? `images/${row.image}` : null
     });
 }
 
@@ -85,13 +86,13 @@ const BANNER_CSS = `
 .preview-banner {
     padding: 12px 20px;
     border-bottom: 1px solid rgba(61, 125, 255, 0.45);
-    background: #101828;
-    color: #cdd6e6;
+    background: #1a1613;
+    color: #d8c9b6;
     font-size: 13px;
     line-height: 20px;
     text-align: center;
 }
-.preview-banner strong { color: #8fb2ff; }
+.preview-banner strong { color: #e9a13b; }
 `;
 
 for (const page of ['index.html', 'admin.html']) {

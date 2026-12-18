@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS dishes (
     name        TEXT    NOT NULL,
     description TEXT    NOT NULL,
     price_cents INTEGER NOT NULL CHECK (price_cents >= 0),
+    image       TEXT    NOT NULL DEFAULT '',
     vegetarian  INTEGER NOT NULL DEFAULT 0,
     available   INTEGER NOT NULL DEFAULT 1,
     position    INTEGER NOT NULL DEFAULT 0
@@ -75,49 +76,49 @@ const SEED_MENU = [
         name: 'Mezze & starters',
         slug: 'mezze',
         dishes: [
-            { name: "Ta'meya", description: 'Four fava-bean patties, crisp outside, green inside, with tahini.', price: 4500, vegetarian: 1 },
-            { name: 'Baba ghanoush', description: 'Smoked aubergine mashed with tahini, lemon and olive oil. Served with baladi bread.', price: 5500, vegetarian: 1 },
-            { name: 'Lentil soup', description: 'Red lentils cooked down with onion and cumin, finished with lemon.', price: 4000, vegetarian: 1 },
-            { name: 'Cheese sambousek', description: 'Three fried pastry parcels filled with salty white cheese and mint.', price: 5000, vegetarian: 1 }
+            { name: "Ta'meya", description: 'Four fava-bean patties, crisp outside, green inside, with tahini.', price: 4500, vegetarian: 1, image: 'tameya.jpg' },
+            { name: 'Baba ghanoush', description: 'Smoked aubergine mashed with tahini, lemon and olive oil. Served with baladi bread.', price: 5500, vegetarian: 1 , image: 'baba-ghanoush.jpg' },
+            { name: 'Lentil soup', description: 'Red lentils cooked down with onion and cumin, finished with lemon.', price: 4000, vegetarian: 1 , image: 'lentil-soup.jpg' },
+            { name: 'Cheese sambousek', description: 'Three fried pastry parcels filled with salty white cheese and mint.', price: 5000, vegetarian: 1 , image: 'sambousek.jpg' }
         ]
     },
     {
         name: 'From the grill',
         slug: 'grill',
         dishes: [
-            { name: 'Hawawshi', description: 'Minced beef, onion and chilli baked inside baladi bread until the crust crackles.', price: 9500 },
-            { name: 'Kofta', description: 'Charcoal-grilled minced beef skewers with parsley and onion, served with rice.', price: 14000 },
-            { name: 'Half grilled chicken', description: 'Marinated in garlic and lemon, grilled over charcoal, with garlic sauce.', price: 16500 },
-            { name: 'Mixed grill', description: 'Kofta, shish tawook and lamb chops on one plate, with rice and salad.', price: 29000 }
+            { name: 'Hawawshi', description: 'Minced beef, onion and chilli baked inside baladi bread until the crust crackles.', price: 9500 , image: 'hawawshi.jpg' },
+            { name: 'Kofta', description: 'Charcoal-grilled minced beef skewers with parsley and onion, served with rice.', price: 14000 , image: 'kofta.jpg' },
+            { name: 'Half grilled chicken', description: 'Marinated in garlic and lemon, grilled over charcoal, with garlic sauce.', price: 16500 , image: 'grilled-chicken.jpg' },
+            { name: 'Mixed grill', description: 'Kofta, shish tawook and lamb chops on one plate, with rice and salad.', price: 29000 , image: 'mixed-grill.jpg' }
         ]
     },
     {
         name: 'House classics',
         slug: 'classics',
         dishes: [
-            { name: 'Koshary', description: 'Rice, lentils and pasta under spiced tomato sauce, chickpeas and crisp onions.', price: 8500, vegetarian: 1 },
-            { name: 'Molokhia', description: 'Jute-leaf stew with garlic and coriander, served with rice and chicken.', price: 13000 },
-            { name: 'Fattah', description: 'Layers of rice, toasted bread and beef in a garlicky tomato and vinegar sauce.', price: 17500 },
-            { name: 'Bamia', description: 'Okra stewed with tomato and lamb, served with rice.', price: 14500 }
+            { name: 'Koshary', description: 'Rice, lentils and pasta under spiced tomato sauce, chickpeas and crisp onions.', price: 8500, vegetarian: 1 , image: 'koshary.jpg' },
+            { name: 'Molokhia', description: 'Jute-leaf stew with garlic and coriander, served with rice and chicken.', price: 13000 , image: '' },
+            { name: 'Fattah', description: 'Layers of rice, toasted bread and beef in a garlicky tomato and vinegar sauce.', price: 17500 , image: 'fattah.jpg' },
+            { name: 'Bamia', description: 'Okra stewed with tomato and lamb, served with rice.', price: 14500 , image: 'bamia.jpg' }
         ]
     },
     {
         name: 'Desserts',
         slug: 'desserts',
         dishes: [
-            { name: 'Om Ali', description: 'Baked pastry with milk, nuts and raisins, served hot in its dish.', price: 7000, vegetarian: 1 },
-            { name: 'Basbousa', description: 'Semolina cake soaked in syrup, with a spoon of cream on the side.', price: 5000, vegetarian: 1 },
-            { name: 'Rice pudding', description: 'Cold, thick and dusted with cinnamon.', price: 4500, vegetarian: 1 }
+            { name: 'Om Ali', description: 'Baked pastry with milk, nuts and raisins, served hot in its dish.', price: 7000, vegetarian: 1 , image: 'om-ali.jpg' },
+            { name: 'Basbousa', description: 'Semolina cake soaked in syrup, with a spoon of cream on the side.', price: 5000, vegetarian: 1 , image: 'basbousa.jpg' },
+            { name: 'Rice pudding', description: 'Cold, thick and dusted with cinnamon.', price: 4500, vegetarian: 1 , image: 'rice-pudding.jpg' }
         ]
     },
     {
         name: 'Drinks',
         slug: 'drinks',
         dishes: [
-            { name: 'Karkade', description: 'Hibiscus tea, hot or iced, sweetened to taste.', price: 2500, vegetarian: 1 },
-            { name: 'Fresh mint tea', description: 'Black tea with a handful of fresh mint.', price: 2000, vegetarian: 1 },
-            { name: 'Turkish coffee', description: 'Ground fine, cooked on the flame, served with sugar or without.', price: 3000, vegetarian: 1 },
-            { name: 'Sugarcane juice', description: 'Pressed to order, served cold with a slice of lemon.', price: 3500, vegetarian: 1 }
+            { name: 'Karkade', description: 'Hibiscus tea, hot or iced, sweetened to taste.', price: 2500, vegetarian: 1 , image: 'karkade.jpg' },
+            { name: 'Fresh mint tea', description: 'Black tea with a handful of fresh mint.', price: 2000, vegetarian: 1 , image: 'mint-tea.jpg' },
+            { name: 'Turkish coffee', description: 'Ground fine, cooked on the flame, served with sugar or without.', price: 3000, vegetarian: 1 , image: 'turkish-coffee.jpg' },
+            { name: 'Sugarcane juice', description: 'Pressed to order, served cold with a slice of lemon.', price: 3500, vegetarian: 1 , image: 'sugarcane-juice.jpg' }
         ]
     }
 ];
@@ -131,6 +132,14 @@ function openDatabase(file) {
     db.pragma('journal_mode = WAL');
     db.pragma('foreign_keys = ON');
     db.exec(SCHEMA);
+
+    /* A database created before the photos existed has no `image` column.
+       Adding it here means an old data/restaurant.db keeps working. */
+    const columns = db.prepare('PRAGMA table_info(dishes)').all().map((column) => column.name);
+    if (!columns.includes('image')) {
+        db.exec("ALTER TABLE dishes ADD COLUMN image TEXT NOT NULL DEFAULT ''");
+    }
+
     return db;
 }
 
@@ -143,15 +152,16 @@ function seed(db) {
         'INSERT INTO categories (name, slug, position) VALUES (?, ?, ?)'
     );
     const insertDish = db.prepare(
-        `INSERT INTO dishes (category_id, name, description, price_cents, vegetarian, position)
-         VALUES (?, ?, ?, ?, ?, ?)`
+        `INSERT INTO dishes (category_id, name, description, price_cents, vegetarian, position, image)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`
     );
 
     const run = db.transaction(() => {
         SEED_MENU.forEach((category, categoryIndex) => {
             const { lastInsertRowid } = insertCategory.run(category.name, category.slug, categoryIndex);
             category.dishes.forEach((dish, dishIndex) => {
-                insertDish.run(lastInsertRowid, dish.name, dish.description, dish.price, dish.vegetarian || 0, dishIndex);
+                insertDish.run(lastInsertRowid, dish.name, dish.description, dish.price,
+                               dish.vegetarian || 0, dishIndex, dish.image || '');
             });
         });
     });

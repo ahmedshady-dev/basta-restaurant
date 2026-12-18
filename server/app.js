@@ -85,7 +85,7 @@ function createApp({ db, adminKey, publicDir }) {
 
     const menuStatement = db.prepare(`
         SELECT c.id AS categoryId, c.name AS categoryName, c.slug AS categorySlug,
-               d.id, d.name, d.description, d.price_cents AS priceCents, d.vegetarian
+               d.id, d.name, d.description, d.price_cents AS priceCents, d.vegetarian, d.image
         FROM categories c
         JOIN dishes d ON d.category_id = c.id
         WHERE d.available = 1
@@ -112,7 +112,8 @@ function createApp({ db, adminKey, publicDir }) {
                 name: row.name,
                 description: row.description,
                 priceCents: row.priceCents,
-                vegetarian: row.vegetarian === 1
+                vegetarian: row.vegetarian === 1,
+                imageUrl: row.image ? `images/${row.image}` : null
             });
         }
 

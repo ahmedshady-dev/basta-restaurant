@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Basta — Egyptian kitchen in Tanta</title>
 <meta name="description" content="Basta, an Egyptian kitchen in Tanta: koshary, hawawshi and a charcoal grill. Order from the menu or book a table.">
-<meta name="theme-color" content="#07070a">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2307070a'/%3E%3Cpath d='M8 12h16v2H8zM9 16h14l-2 9H11z' fill='%233d7dff'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#12100e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2312100e'/%3E%3Cpath d='M8 12h16v2H8zM9 16h14l-2 9H11z' fill='%23e9a13b'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -20,72 +20,47 @@
         <nav class="nav" aria-label="Main">
             <a href="#menu">Menu</a>
             <a href="#book">Book a table</a>
-            <a href="admin.html">Admin</a>
+            <a href="admin.html" class="admin-link">Admin</a>
         </nav>
-        <a class="cart-pill" href="#order" id="cart-pill" hidden>Order <span id="cart-count">0</span></a>
+        <button class="cart-pill" type="button" id="cart-pill" aria-controls="cart-drawer" aria-expanded="false" hidden>
+            Order <span id="cart-count" class="cart-count">0</span>
+        </button>
     </div>
 </header>
 
 <main>
 
     <section class="wrap hero">
-        <p class="eyebrow">Open 12:00 – 23:00 · El Geish Street, Tanta</p>
-        <h1>Egyptian kitchen,<br>cooked to order.</h1>
-        <p class="lede">Koshary, hawawshi and a charcoal grill that runs all evening. The menu below is loaded from the restaurant's database, and every order and booking you send is saved back to it.</p>
-        <div class="hero-actions">
-            <a class="button primary" href="#menu">See the menu</a>
-            <a class="button" href="#book">Book a table</a>
+        <div class="hero-text">
+            <p class="eyebrow">Open 12:00 – 23:00 · El Geish Street, Tanta</p>
+            <h1>Egyptian kitchen,<br><em>cooked to order.</em></h1>
+            <p class="lede">Koshary, hawawshi and a charcoal grill that runs all evening. The menu below is loaded from the restaurant's database, and every order and booking you send is saved back to it.</p>
+            <div class="hero-actions">
+                <a class="button primary" href="#menu">See the menu</a>
+                <a class="button" href="#book">Book a table</a>
+            </div>
         </div>
+        <figure class="hero-photo">
+            <img src="images/hero.jpg" alt="A mixed grill platter with kofta, chicken and salad" width="1600" height="900" fetchpriority="high">
+        </figure>
     </section>
 
     <section class="wrap section" id="menu">
-        <div class="section-head">
+        <div class="section-head reveal">
             <h2 class="section-title">Menu</h2>
             <p class="section-note" id="menu-status" aria-live="polite">Loading the menu…</p>
         </div>
         <div id="menu-list" class="menu"></div>
-    </section>
-
-    <section class="wrap section" id="order" hidden>
-        <h2 class="section-title">Your order</h2>
-        <div class="order-grid">
-            <div id="cart-lines" class="cart-lines"></div>
-
-            <aside class="summary">
-                <p class="total-row"><span>Total</span><strong id="cart-total">0.00 EGP</strong></p>
-                <form id="checkout-form" novalidate>
-                    <label class="field">
-                        <span>Name</span>
-                        <input name="name" autocomplete="name" required minlength="2" placeholder="Your name">
-                    </label>
-                    <label class="field">
-                        <span>Phone</span>
-                        <input name="phone" type="tel" autocomplete="tel" required placeholder="01xxxxxxxxx">
-                    </label>
-                    <label class="field">
-                        <span>Note (optional)</span>
-                        <textarea name="note" rows="2" placeholder="Extra tahini, no chilli…"></textarea>
-                    </label>
-                    <p class="form-error" id="checkout-error" role="alert" hidden></p>
-                    <button class="button primary wide" type="submit" id="checkout-submit">Place order</button>
-                    <p class="fineprint">We call to confirm. Payment at the table.</p>
-                </form>
-            </aside>
-        </div>
-    </section>
-
-    <!-- The confirmation sits outside the order section on purpose: once the
-         order is placed the cart section hides, and the confirmation has to
-         stay on screen. -->
-    <div class="wrap">
         <div id="order-result" class="confirmation" hidden></div>
-    </div>
+    </section>
 
     <section class="wrap section" id="book">
-        <h2 class="section-title">Book a table</h2>
-        <p class="section-note">We seat people every half hour from 12:00 to 22:30, up to 20 at a time. You get a booking code straight away.</p>
+        <div class="section-head reveal">
+            <h2 class="section-title">Book a table</h2>
+            <p class="section-note">We seat people every half hour from 12:00 to 22:30, up to 20 at a time. You get a booking code straight away.</p>
+        </div>
 
-        <form id="booking-form" class="booking-form" novalidate>
+        <form id="booking-form" class="booking-form reveal" novalidate>
             <label class="field">
                 <span>Name</span>
                 <input name="name" autocomplete="name" required minlength="2" placeholder="Your name">
@@ -114,7 +89,7 @@
             <button class="button primary" type="submit" id="booking-submit">Book a table</button>
         </form>
 
-        <div id="booking-result" class="confirmation" hidden></div>
+        <div id="booking-result" class="confirmation reveal" hidden></div>
     </section>
 
 </main>
@@ -123,11 +98,49 @@
     <div class="wrap footer-inner">
         <div>
             <p class="footer-brand">Basta</p>
-            <p>El Geish Street, Tanta · +20 40 333 1234<br>Open every day, 12:00 – 23:00</p>
+            <p>El Geish Street, Tanta · +20 40 333 1234<br>Open every day, 12:00 – 23:00<br><a href="admin.html">Staff page</a></p>
         </div>
-        <p class="footer-note">A student project: menu, orders and bookings live in a SQLite database behind a small Express API. The restaurant, its address and its phone number are made up.</p>
+        <p class="footer-note">A student project: menu, orders and bookings live in a SQLite database behind a small Express API. The restaurant, its address and its phone number are made up. Food photographs from Wikimedia Commons, credited in the project README.</p>
     </div>
 </footer>
+
+<!-- The order drawer: the cart, the checkout, and nothing else on screen. -->
+<div class="backdrop" id="cart-backdrop" hidden></div>
+<aside class="drawer" id="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title" aria-hidden="true">
+    <header class="drawer-head">
+        <h2 id="cart-title" class="drawer-title">Your order</h2>
+        <button class="icon-button" type="button" id="cart-close" aria-label="Close the order panel">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+    </header>
+
+    <div class="drawer-body">
+        <div id="cart-lines" class="cart-lines"></div>
+
+        <form id="checkout-form" novalidate>
+            <label class="field">
+                <span>Name</span>
+                <input name="name" autocomplete="name" required minlength="2" placeholder="Your name">
+            </label>
+            <label class="field">
+                <span>Phone</span>
+                <input name="phone" type="tel" autocomplete="tel" required placeholder="01xxxxxxxxx">
+            </label>
+            <label class="field">
+                <span>Note (optional)</span>
+                <textarea name="note" rows="2" placeholder="Extra tahini, no chilli…"></textarea>
+            </label>
+            <p class="form-error" id="checkout-error" role="alert" hidden></p>
+            <button class="button primary wide" type="submit" id="checkout-submit">Place order</button>
+            <p class="fineprint">We call to confirm. Payment at the table.</p>
+        </form>
+    </div>
+
+    <footer class="drawer-foot">
+        <span>Total</span>
+        <strong id="cart-total">0.00 EGP</strong>
+    </footer>
+</aside>
 
 <script src="shared.js"></script>
 <script src="app.js"></script>

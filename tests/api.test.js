@@ -86,6 +86,21 @@ test('the menu comes from the database, with integer prices', async () => {
     }
 });
 
+test('every dish with a photo has the file on disk', async () => {
+    const response = await fetch(`${baseUrl}/api/menu`);
+    const body = await response.json();
+    const dishes = body.categories.flatMap((category) => category.dishes);
+
+    const withPhoto = dishes.filter((dish) => dish.imageUrl);
+    assert.ok(withPhoto.length >= 18, 'the seeded menu should have photos');
+
+    for (const dish of withPhoto) {
+        const file = path.join(__dirname, '..', 'public', dish.imageUrl);
+        assert.ok(fs.existsSync(file), `missing photo for ${dish.name}: ${dish.imageUrl}`);
+        assert.ok(fs.statSync(file).size > 5000, `photo for ${dish.name} looks empty`);
+    }
+});
+
 /* ---- orders ------------------------------------------------------------ */
 
 test('an order is priced by the server and saved', async () => {

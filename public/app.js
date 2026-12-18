@@ -1,17 +1,15 @@
 'use strict';
 
-/* The menu, the cart and the checkout.
+/* The menu, the order drawer and the checkout.
  *
- * The menu is never hard-coded here: it is fetched from /api/menu, which reads
- * it from the database. The cart lives in the browser (localStorage) until the
- * customer places the order, and then the server prices it again from its own
- * copy of the menu — the prices in this file are only for showing. */
+ * The menu is never hard-coded here: it is fetched from the API, which reads
+ * the database. The cart lives in the browser until the order is placed, and
+ * the server prices it again from its own copy of the menu. */
 
 const CART_KEY = 'basta-cart-v1';
 
 const menuList = document.getElementById('menu-list');
 const menuStatus = document.getElementById('menu-status');
-const orderSection = document.getElementById('order');
 const cartLines = document.getElementById('cart-lines');
 const cartTotal = document.getElementById('cart-total');
 const cartPill = document.getElementById('cart-pill');
@@ -20,9 +18,16 @@ const checkoutForm = document.getElementById('checkout-form');
 const checkoutError = document.getElementById('checkout-error');
 const checkoutSubmit = document.getElementById('checkout-submit');
 const orderResult = document.getElementById('order-result');
+const drawer = document.getElementById('cart-drawer');
+const backdrop = document.getElementById('cart-backdrop');
+const closeButton = document.getElementById('cart-close');
+const hero = document.querySelector('.hero');
 
 const dishes = new Map();
 let cart = readCart();
+let lastFocused = null;
+
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /* ---- cart storage ------------------------------------------------------ */
 
@@ -42,7 +47,7 @@ function writeCart() {
     try {
         localStorage.setItem(CART_KEY, JSON.stringify(cart));
     } catch (error) {
-        /* Private windows can refuse storage. The cart still works for this visit. */
+        /* private windows can refuse storage; the cart still works this visit */
     }
 }
 
@@ -66,29 +71,52 @@ async function loadMenu() {
 
     for (const category of categories) {
         const section = document.createElement('section');
-        section.className = 'category';
+        section.className = 'category reveal';
 
         const heading = document.createElement('h3');
         heading.className = 'category-title';
         heading.textContent = category.name;
         section.appendChild(heading);
 
+        const grid = document.createElement('div');
+        grid.className = 'dishes';
+
         for (const dish of category.dishes) {
             dishes.set(dish.id, dish);
-            section.appendChild(dishRow(dish));
+            grid.appendChild(dishCard(dish));
             dishCount += 1;
         }
 
+        section.appendChild(grid);
         menuList.appendChild(section);
     }
 
     menuStatus.textContent = `${dishCount} dishes in ${categories.length} sections, read from the database.`;
+    observeReveals();
     renderCart();
 }
 
-function dishRow(dish) {
-    const row = document.createElement('article');
-    row.className = 'dish';
+function dishCard(dish) {
+    const card = document.createElement('article');
+    card.className = 'dish';
+
+    const figure = document.createElement('figure');
+    figure.className = 'dish-photo';
+
+    if (dish.imageUrl) {
+        const image = document.createElement('img');
+        image.src = dish.imageUrl;
+        image.alt = dish.name;
+        image.width = 720;
+        image.height = 540;
+        image.loading = 'lazy';
+        image.decoding = 'async';
+        figure.appendChild(image);
+    } else {
+        figure.classList.add('empty');
+        figure.setAttribute('aria-hidden', 'true');
+        figure.textContent = dish.name.charAt(0);
+    }
 
     const body = document.createElement('div');
     body.className = 'dish-body';
@@ -99,6 +127,7 @@ function dishRow(dish) {
     const name = document.createElement('h4');
     name.className = 'dish-name';
     name.textContent = dish.name;
+
     if (dish.vegetarian) {
         const tag = document.createElement('span');
         tag.className = 'tag';
@@ -116,17 +145,16 @@ function dishRow(dish) {
     text.className = 'dish-text';
     text.textContent = dish.description;
 
-    body.append(head, text);
-
     const add = document.createElement('button');
     add.className = 'add';
     add.type = 'button';
     add.dataset.dishId = String(dish.id);
-    add.textContent = 'Add';
+    add.textContent = 'Add to order';
     add.setAttribute('aria-label', `Add ${dish.name} to your order`);
 
-    row.append(body, add);
-    return row;
+    body.append(head, text, add);
+    card.append(figure, body);
+    return card;
 }
 
 menuList.addEventListener('click', (event) => {
@@ -145,13 +173,76 @@ menuList.addEventListener('click', (event) => {
 
     writeCart();
     renderCart();
+    bumpCount();
 
     button.textContent = 'Added';
     button.classList.add('added');
     window.setTimeout(() => {
-        button.textContent = 'Add';
+        button.textContent = 'Add to order';
         button.classList.remove('added');
-    }, 1100);
+    }, 1200);
+});
+
+function bumpCount() {
+    cartCount.classList.remove('bump');
+    /* force the animation to restart when the same element is bumped again */
+    void cartCount.offsetWidth;
+    cartCount.classList.add('bump');
+}
+
+/* ---- the drawer -------------------------------------------------------- */
+
+function openDrawer() {
+    if (cartQuantity() === 0) return;
+    lastFocused = document.activeElement;
+    backdrop.hidden = false;
+    drawer.classList.add('open');
+    drawer.setAttribute('aria-hidden', 'false');
+    cartPill.setAttribute('aria-expanded', 'true');
+    document.body.style.overflow = 'hidden';
+    window.requestAnimationFrame(() => backdrop.classList.add('open'));
+    closeButton.focus({ preventScroll: true });
+}
+
+function closeDrawer() {
+    if (!drawer.classList.contains('open')) return;
+    drawer.classList.remove('open');
+    drawer.setAttribute('aria-hidden', 'true');
+    cartPill.setAttribute('aria-expanded', 'false');
+    backdrop.classList.remove('open');
+    document.body.style.overflow = '';
+    window.setTimeout(() => {
+        backdrop.hidden = true;
+    }, reducedMotion ? 0 : 280);
+    if (lastFocused && typeof lastFocused.focus === 'function') {
+        lastFocused.focus({ preventScroll: true });
+    }
+}
+
+cartPill.addEventListener('click', openDrawer);
+closeButton.addEventListener('click', closeDrawer);
+backdrop.addEventListener('click', closeDrawer);
+
+document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && drawer.classList.contains('open')) {
+        closeDrawer();
+    }
+});
+
+/* Keep the tab inside the drawer while it is open. */
+drawer.addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab') return;
+    const focusable = drawer.querySelectorAll('button, input, select, textarea, a[href]');
+    if (focusable.length === 0) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+    }
 });
 
 /* ---- the cart ---------------------------------------------------------- */
@@ -161,20 +252,23 @@ function renderCart() {
     cartCount.textContent = String(count);
     cartPill.hidden = count === 0;
 
+    if (count === 0 && drawer.classList.contains('open')) closeDrawer();
+
     const lines = cart
         .map((line) => ({ line, dish: dishes.get(line.dishId) }))
         .filter((entry) => entry.dish);
 
+    cartLines.innerHTML = '';
+    let total = 0;
+
     if (lines.length === 0) {
-        orderSection.hidden = true;
-        cartLines.innerHTML = '';
+        const empty = document.createElement('p');
+        empty.className = 'cart-empty';
+        empty.textContent = 'Your order is empty. Add something from the menu.';
+        cartLines.appendChild(empty);
         cartTotal.textContent = formatEGP(0);
         return;
     }
-
-    orderSection.hidden = false;
-    cartLines.innerHTML = '';
-    let total = 0;
 
     for (const { line, dish } of lines) {
         const lineTotal = dish.priceCents * line.quantity;
@@ -182,6 +276,22 @@ function renderCart() {
 
         const row = document.createElement('div');
         row.className = 'cart-line';
+
+        if (dish.imageUrl) {
+            const thumb = document.createElement('img');
+            thumb.className = 'cart-thumb';
+            thumb.src = dish.imageUrl;
+            thumb.alt = '';
+            thumb.width = 56;
+            thumb.height = 56;
+            row.appendChild(thumb);
+        } else {
+            const thumb = document.createElement('span');
+            thumb.className = 'cart-thumb empty';
+            thumb.setAttribute('aria-hidden', 'true');
+            thumb.textContent = dish.name.charAt(0);
+            row.appendChild(thumb);
+        }
 
         const body = document.createElement('div');
         body.className = 'cart-line-body';
@@ -198,16 +308,16 @@ function renderCart() {
 
         const quantity = document.createElement('div');
         quantity.className = 'qty';
+        quantity.dataset.dishId = String(dish.id);
         quantity.innerHTML = `
             <button type="button" data-action="decrease" aria-label="One fewer ${dish.name}">−</button>
             <span aria-live="polite">${line.quantity}</span>
             <button type="button" data-action="increase" aria-label="One more ${dish.name}">+</button>
         `;
-        quantity.dataset.dishId = String(dish.id);
 
-        const linePrice = document.createElement('span');
-        linePrice.className = 'cart-line-price';
-        linePrice.textContent = formatEGP(lineTotal);
+        const price = document.createElement('span');
+        price.className = 'cart-line-price';
+        price.textContent = formatEGP(lineTotal);
 
         const remove = document.createElement('button');
         remove.type = 'button';
@@ -216,7 +326,7 @@ function renderCart() {
         remove.dataset.dishId = String(dish.id);
         remove.textContent = 'Remove';
 
-        row.append(body, quantity, linePrice, remove);
+        row.append(body, quantity, price, remove);
         cartLines.appendChild(row);
     }
 
@@ -290,6 +400,7 @@ checkoutForm.addEventListener('submit', async (event) => {
     cart = [];
     writeCart();
     renderCart();
+    closeDrawer();
     checkoutForm.reset();
 
     showConfirmation(orderResult, {
@@ -302,7 +413,39 @@ checkoutForm.addEventListener('submit', async (event) => {
         ],
         note: `Saved to the database as order #${order.id}. We will call ${order.phone} to confirm.`
     });
-    orderResult.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    orderResult.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' });
 });
 
+/* ---- entrance and scroll reveals --------------------------------------- */
+
+function observeReveals() {
+    const items = document.querySelectorAll('.reveal:not(.is-visible)');
+
+    if (reducedMotion || !('IntersectionObserver' in window)) {
+        items.forEach((item) => item.classList.add('is-visible'));
+        return;
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            entry.target.classList.add('is-visible');
+            observer.unobserve(entry.target);
+        }
+    }, { rootMargin: '0px 0px -12% 0px', threshold: 0.08 });
+
+    items.forEach((item) => observer.observe(item));
+}
+
+if (hero) {
+    if (reducedMotion) {
+        hero.classList.add('is-ready');
+    } else {
+        window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => hero.classList.add('is-ready'));
+        });
+    }
+}
+
+observeReveals();
 loadMenu();
