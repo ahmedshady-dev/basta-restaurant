@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Basta — orders and bookings</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#07070a">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body class="admin-page">
+
+<header class="site-header">
+    <div class="wrap header-inner">
+        <a class="brand" href="./">
+            <span class="brand-name">Basta</span>
+            <span class="brand-note">staff view</span>
+        </a>
+        <nav class="nav" aria-label="Main">
+            <a href="./">Back to the site</a>
+        </nav>
+    </div>
+</header>
+
+<main class="wrap">
+
+    <section class="section">
+        <h1 class="section-title">Orders and bookings</h1>
+        <p class="section-note">Everything the site has saved. This page needs the admin key the server was started with.</p>
+
+        <form id="key-form" class="key-form">
+            <label class="field">
+                <span>Admin key</span>
+                <input name="key" type="password" autocomplete="current-password" placeholder="ADMIN_KEY">
+            </label>
+            <button class="button primary" type="submit">Open</button>
+            <button class="button" type="button" id="sign-out">Sign out</button>
+        </form>
+        <p class="form-error" id="admin-error" role="alert" hidden></p>
+    </section>
+
+    <section class="section" id="orders-section" hidden>
+        <div class="section-head">
+            <h2 class="section-title">Orders</h2>
+            <button class="button" type="button" id="refresh-orders">Refresh</button>
+        </div>
+        <div id="orders-table" class="table-wrap"></div>
+    </section>
+
+    <section class="section" id="reservations-section" hidden>
+        <div class="section-head">
+            <h2 class="section-title">Bookings</h2>
+            <button class="button" type="button" id="refresh-reservations">Refresh</button>
+        </div>
+        <div id="reservations-table" class="table-wrap"></div>
+    </section>
+
+</main>
+
+<script src="shared.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

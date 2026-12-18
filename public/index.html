@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Basta — Egyptian kitchen in Tanta</title>
+<meta name="description" content="Basta, an Egyptian kitchen in Tanta: koshary, hawawshi and a charcoal grill. Order from the menu or book a table.">
+<meta name="theme-color" content="#07070a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2307070a'/%3E%3Cpath d='M8 12h16v2H8zM9 16h14l-2 9H11z' fill='%233d7dff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="site-header">
+    <div class="wrap header-inner">
+        <a class="brand" href="./">
+            <span class="brand-name">Basta</span>
+            <span class="brand-note">Egyptian kitchen · Tanta</span>
+        </a>
+        <nav class="nav" aria-label="Main">
+            <a href="#menu">Menu</a>
+            <a href="#book">Book a table</a>
+            <a href="admin.html">Admin</a>
+        </nav>
+        <a class="cart-pill" href="#order" id="cart-pill" hidden>Order <span id="cart-count">0</span></a>
+    </div>
+</header>
+
+<main>
+
+    <section class="wrap hero">
+        <p class="eyebrow">Open 12:00 – 23:00 · El Geish Street, Tanta</p>
+        <h1>Egyptian kitchen,<br>cooked to order.</h1>
+        <p class="lede">Koshary, hawawshi and a charcoal grill that runs all evening. The menu below is loaded from the restaurant's database, and every order and booking you send is saved back to it.</p>
+        <div class="hero-actions">
+            <a class="button primary" href="#menu">See the menu</a>
+            <a class="button" href="#book">Book a table</a>
+        </div>
+    </section>
+
+    <section class="wrap section" id="menu">
+        <div class="section-head">
+            <h2 class="section-title">Menu</h2>
+            <p class="section-note" id="menu-status" aria-live="polite">Loading the menu…</p>
+        </div>
+        <div id="menu-list" class="menu"></div>
+    </section>
+
+    <section class="wrap section" id="order" hidden>
+        <h2 class="section-title">Your order</h2>
+        <div class="order-grid">
+            <div id="cart-lines" class="cart-lines"></div>
+
+            <aside class="summary">
+                <p class="total-row"><span>Total</span><strong id="cart-total">0.00 EGP</strong></p>
+                <form id="checkout-form" novalidate>
+                    <label class="field">
+                        <span>Name</span>
+                        <input name="name" autocomplete="name" required minlength="2" placeholder="Your name">
+                    </label>
+                    <label class="field">
+                        <span>Phone</span>
+                        <input name="phone" type="tel" autocomplete="tel" required placeholder="01xxxxxxxxx">
+                    </label>
+                    <label class="field">
+                        <span>Note (optional)</span>
+                        <textarea name="note" rows="2" placeholder="Extra tahini, no chilli…"></textarea>
+                    </label>
+                    <p class="form-error" id="checkout-error" role="alert" hidden></p>
+                    <button class="button primary wide" type="submit" id="checkout-submit">Place order</button>
+                    <p class="fineprint">We call to confirm. Payment at the table.</p>
+                </form>
+            </aside>
+        </div>
+    </section>
+
+    <!-- The confirmation sits outside the order section on purpose: once the
+         order is placed the cart section hides, and the confirmation has to
+         stay on screen. -->
+    <div class="wrap">
+        <div id="order-result" class="confirmation" hidden></div>
+    </div>
+
+    <section class="wrap section" id="book">
+        <h2 class="section-title">Book a table</h2>
+        <p class="section-note">We seat people every half hour from 12:00 to 22:30, up to 20 at a time. You get a booking code straight away.</p>
+
+        <form id="booking-form" class="booking-form" novalidate>
+            <label class="field">
+                <span>Name</span>
+                <input name="name" autocomplete="name" required minlength="2" placeholder="Your name">
+            </label>
+            <label class="field">
+                <span>Phone</span>
+                <input name="phone" type="tel" autocomplete="tel" required placeholder="01xxxxxxxxx">
+            </label>
+            <label class="field">
+                <span>Date</span>
+                <input name="date" type="date" required>
+            </label>
+            <label class="field">
+                <span>Time</span>
+                <select name="time" required></select>
+            </label>
+            <label class="field">
+                <span>People</span>
+                <input name="partySize" type="number" min="1" max="20" value="2" required>
+            </label>
+            <label class="field wide-field">
+                <span>Note (optional)</span>
+                <input name="note" placeholder="Window table, birthday…">
+            </label>
+            <p class="form-error" id="booking-error" role="alert" hidden></p>
+            <button class="button primary" type="submit" id="booking-submit">Book a table</button>
+        </form>
+
+        <div id="booking-result" class="confirmation" hidden></div>
+    </section>
+
+</main>
+
+<footer class="site-footer">
+    <div class="wrap footer-inner">
+        <div>
+            <p class="footer-brand">Basta</p>
+            <p>El Geish Street, Tanta · +20 40 333 1234<br>Open every day, 12:00 – 23:00</p>
+        </div>
+        <p class="footer-note">A student project: menu, orders and bookings live in a SQLite database behind a small Express API. The restaurant, its address and its phone number are made up.</p>
+    </div>
+</footer>
+
+<script src="shared.js"></script>
+<script src="app.js"></script>
+<script src="booking.js"></script>
+</body>
+</html>
