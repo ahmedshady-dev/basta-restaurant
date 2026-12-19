@@ -19,13 +19,6 @@
     var menu = null;
     var STORE_KEY = 'basta-preview-v3';
 
-    /* The owner's address, put here by build-preview.js from config/owner.json.
-       Signing in with it opens the restaurant side without a password, because
-       this preview has no server to check one. The real app asks for it. */
-    var OWNER = (window.__BASTA_OWNER__ && window.__BASTA_OWNER__.email)
-        ? String(window.__BASTA_OWNER__.email).trim().toLowerCase()
-        : '';
-
     var DEMO_USERS = [
         { id: 1, name: 'Mahmoud (owner)', email: 'owner@basta.demo', phone: '01000000001', password: 'owner12345', role: 'owner', active: true },
         { id: 2, name: 'Hassan (staff)', email: 'staff@basta.demo', phone: '01000000002', password: 'staff12345', role: 'staff', active: true },
@@ -205,7 +198,7 @@
                 email: newEmail,
                 phone: newPhone,
                 password: String(body.password),
-                role: (OWNER && newEmail === OWNER) || !hasOwner() ? 'owner' : 'customer',
+                role: !hasOwner() ? 'owner' : 'customer',
                 active: true
             };
             state.users.push(created);
@@ -217,25 +210,7 @@
         if (path.endsWith('/api/auth/login') && method === 'POST') {
             var wantedEmail = String(body.email || '').trim().toLowerCase();
             var found = byEmail(wantedEmail);
-
-            /* The owner's own address opens the restaurant side in the preview:
-               there is no server here to hold a password for it. */
-            if (!found && OWNER && wantedEmail === OWNER) {
-                found = {
-                    id: state.nextUserId++,
-                    name: (window.__BASTA_OWNER__ && window.__BASTA_OWNER__.name) || 'Owner',
-                    email: OWNER,
-                    phone: '',
-                    password: '',
-                    role: 'owner',
-                    active: true
-                };
-                state.users.push(found);
-                remember();
-            }
-
-            var passwordOk = found && (found.password === body.password
-                || (OWNER && wantedEmail === OWNER && !String(body.password || '')));
+            var passwordOk = found && found.password === body.password;
 
             if (!found || !passwordOk) {
                 return fail(401, 'bad_credentials', 'That email and password do not match.');

@@ -48,7 +48,6 @@
                 </label>
                 <button class="button primary wide" type="submit">Sign in</button>
                 <p class="fineprint">Staff and the owner sign in here too.</p>
-                <p class="fineprint" id="owner-hint" hidden></p>
             </form>
 
             <form id="register-form" class="auth-card" novalidate>
@@ -78,11 +77,12 @@
 
         <div class="demo-box" id="demo-box" hidden>
             <h3 class="demo-title">Demo accounts in this preview</h3>
-            <p>The preview has no server, so these three accounts are made up. Tap one to fill the sign-in form.</p>
+            <p>The preview has no server, so these three accounts are made up. Tap one to fill the sign-in form, or go straight to the restaurant side as the owner.</p>
             <div class="demo-buttons">
                 <button class="button" type="button" data-demo-email="owner@basta.demo" data-demo-password="owner12345">Owner</button>
                 <button class="button" type="button" data-demo-email="staff@basta.demo" data-demo-password="staff12345">Staff</button>
                 <button class="button" type="button" data-demo-email="customer@basta.demo" data-demo-password="customer12345">Customer</button>
+                <button class="button primary" type="button" data-demo-signin-email="owner@basta.demo" data-demo-signin-password="owner12345">Sign in as owner</button>
             </div>
             <p class="fineprint">Order as the customer, then sign in as the owner or staff and the order is in their queue.</p>
         </div>

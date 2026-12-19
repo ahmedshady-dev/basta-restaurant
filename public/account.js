@@ -256,25 +256,32 @@ passwordForm.addEventListener('submit', async (event) => {
 });
 
 /* The demo buttons only exist in the static preview, where there is no server
-   to sign in to. They just fill the form. */
-demoBox.addEventListener('click', (event) => {
+   to sign in to. The three account buttons fill the form; "Sign in as owner"
+   signs in as the made-up owner in one step and opens the restaurant side. */
+demoBox.addEventListener('click', async (event) => {
+    const signIn = event.target.closest('button[data-demo-signin-email]');
+    if (signIn) {
+        setFormError(authError, null);
+        const result = await api('api/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({
+                email: signIn.dataset.demoSigninEmail,
+                password: signIn.dataset.demoSigninPassword
+            })
+        });
+        if (!result.ok) {
+            setFormError(authError, errorMessage(result));
+            return;
+        }
+        window.location.href = 'admin.html';
+        return;
+    }
+
     const button = event.target.closest('button[data-demo-email]');
     if (!button) return;
     loginForm.elements.email.value = button.dataset.demoEmail;
     loginForm.elements.password.value = button.dataset.demoPassword;
     loginForm.elements.password.focus();
 });
-
-/* In the static preview the owner's own address opens the restaurant side
-   without a password, so the owner can see the orders land. The real server
-   always asks for the password. */
-const ownerEmail = (window.__BASTA_OWNER__ && window.__BASTA_OWNER__.email) || '';
-const ownerHint = document.getElementById('owner-hint');
-
-if (window.__BASTA_PREVIEW__ && ownerEmail) {
-    ownerHint.hidden = false;
-    ownerHint.textContent = `Type ${ownerEmail} with no password and you go straight to the restaurant side.`;
-    loginForm.elements.password.required = false;
-}
 
 start();
