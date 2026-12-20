@@ -171,7 +171,7 @@ An order in, and the answer:
 ```bash
 curl -X POST http://localhost:3000/api/orders \
   -H 'Content-Type: application/json' \
-  -d '{"customer":{"name":"Ahmed Shady","phone":"01012384503"},
+  -d '{"customer":{"name":"Mona Hassan","phone":"01001234567"},
        "note":"extra tahini",
        "items":[{"dishId":1,"quantity":2},{"dishId":9,"quantity":1}]}'
 ```
